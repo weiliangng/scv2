@@ -113,27 +113,32 @@ const uint32_t SCAP_STAT_ID = 0x077u; // SC status packets will have this ID; SC
 
 uint8_t data[8]; // Standard CAN packets: maximum 8 bytes
 
-data[0] = (uint8_t)(v_bus_10mV & 0xFFu);
-data[1] = (uint8_t)((v_bus_10mV >> 8) & 0xFFu); // Bus voltage in 10 mV increments
-data[2] = (uint8_t)((uint16_t)i_load_10mA & 0xFFu);
-data[3] = (uint8_t)(((uint16_t)i_load_10mA >> 8) & 0xFFu); // Chassis current in 10 mA increments
-data[4] = (uint8_t)((uint16_t)i_conv_10mA & 0xFFu);
-data[5] = (uint8_t)(((uint16_t)i_conv_10mA >> 8) & 0xFFu); // Target converter current in 10 mA increments
-data[6] = capacity_pct; // Supercapacitor capacity percentage
-data[7] = status_code;  // Reserved
+data[0] = (uint8_t)(p_load_dW & 0xFFu);
+data[1] = (uint8_t)(p_load_dW >> 8); // Load power in 0.1 W increments
+data[2] = (uint8_t)(v_cap_dV & 0xFFu);
+data[3] = (uint8_t)(v_cap_dV >> 8); // Capacitor voltage in 0.1 V increments
+data[4] = (uint8_t)((uint16_t)i_out_dA & 0xFFu);
+data[5] = (uint8_t)((uint16_t)i_out_dA >> 8); // Measured output current in 0.1 A increments
+data[6] = 0u;          // Reserved
+data[7] = status_code; // OVP bits plus bit 2: fresh CAN command
 ```
+
+Positive `i_out_dA` charges the capacitor; negative values discharge it. See
+the repository-root `CAN_TELEMETRY.md` for the canonical status masks and
+portable decoder.
 
 Command packet:
 
 ```c
 const uint32_t SCAP_CMD_ID = 0x067u; // SC command packets use this ID; SC listens to this ID
-uint8_t data[8]; // Incoming packet
+uint8_t data[5]; // Incoming packet
 
 if (rxh.Identifier == SCAP_CMD_ID)
 {
-    const uint8_t settings = data[0]; // bit 0: enable or disable SWEN (other bits reserved)
-    g_can_rx.can_power = (uint16_t)data[1] | ((uint16_t)data[2] << 8); // Alternate power limit if UART fails, in watts
-    g_can_rx.can_buf = data[3]; // Alternate current-buffer energy if UART fails, in joules
+    const uint8_t enable_module = data[0];
+    const uint8_t reset = data[1]; // Currently ignored
+    const uint8_t power_limit_w = data[2];
+    const uint16_t energy_j = (uint16_t)data[3] | ((uint16_t)data[4] << 8);
 ```
 
 The command snippet ends at that line on the source page.

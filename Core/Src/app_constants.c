@@ -4,7 +4,7 @@
 
 #include "nvm_eeprom.h"
 
-const uint32_t SCAP_STAT_RATE_HZ = 1000u;
+const uint32_t SCAP_STAT_RATE_HZ = 500u;
 
 const uint32_t VREF_MV = 3300u; // mV (currently unused)
 

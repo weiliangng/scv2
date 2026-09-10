@@ -30,7 +30,7 @@ Command acceptance does not override protection. Faults, undervoltage lockout, c
 
 ### Robot integration
 
-Use **CAN** for robot commands and the 1 kHz fast telemetry frame. Use **referee UART** when SCV2 should receive referee power and energy directly.
+Use **CAN** for robot commands and the 500 Hz fast telemetry frame. Use **referee UART** when SCV2 should receive referee power and energy directly.
 
 ### Continuous diagnostics
 

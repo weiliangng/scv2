@@ -15,10 +15,10 @@ SCV2 transmits one Classic CAN frame containing fast electrical telemetry and fa
 | Identifier | Standard 11-bit ID `0x077` |
 | DLC | 8 bytes |
 | Bus rate | 1 Mbit/s |
-| Nominal update rate | 1 kHz, task-scheduled and best effort |
+| Nominal update rate | 500 Hz, task-scheduled and best effort |
 | Multi-byte order | Little-endian; least-significant byte first |
 
-A receiver must tolerate jitter and missing frames rather than assuming an exact one-millisecond arrival interval.
+A receiver must tolerate jitter and missing frames rather than assuming an exact two-millisecond arrival interval.
 
 ## Payload
 
@@ -26,11 +26,11 @@ A receiver must tolerate jitter and missing frames rather than assuming an exact
 |---|---|---|---|---|
 | 0–1 | Load power | `uint16_t` | 0.1 W/count | `p_load_W = raw / 10.0` |
 | 2–3 | Capacitor voltage | `uint16_t` | 0.1 V/count | `v_cap_V = raw / 10.0` |
-| 4–5 | Converter-current command | Signed 16-bit two's complement | 0.1 A/count | `i_conv_A = signed_raw / 10.0` |
+| 4–5 | Measured converter output current | Signed 16-bit two's complement | 0.1 A/count | `i_out_A = signed_raw / 10.0` |
 | 6 | Reserved | `uint8_t` | — | Ignore; currently zero |
 | 7 | Status | `uint8_t` bitmask | — | Decode using the masks below |
 
-Unsigned fields saturate to the range 0–6553.5 W/V. Converter current uses the signed 16-bit wire range, although the current control source clamps its command to ±10 A.
+Unsigned fields saturate to the range 0–6553.5 W/V. Measured output current uses the signed 16-bit wire range. Positive current charges the capacitor and negative current discharges it. It is reported as zero while SWEN is low because the monitor signal is not considered valid while the converter is disabled.
 
 ## Status byte
 
@@ -38,7 +38,8 @@ Unsigned fields saturate to the range 0–6553.5 W/V. Converter current uses the
 |---:|---:|---|
 | 0 | `0x01` | Vbus overvoltage fault latched |
 | 1 | `0x02` | Vcap overvoltage fault latched |
-| 2–7 | — | Reserved; ignore unknown bits |
+| 2 | `0x04` | A valid CAN command was accepted within the last 300 ms |
+| 3–7 | — | Reserved; ignore unknown bits |
 
 Test individual masks instead of comparing the entire status byte with a fixed value. This keeps receivers compatible with future status bits.
 
@@ -53,15 +54,17 @@ enum {
   SCV2_TELEMETRY_CAN_ID = 0x077u,
   SCV2_STATUS_VBUS_OVP = 1u << 0,
   SCV2_STATUS_VCAP_OVP = 1u << 1,
+  SCV2_STATUS_COMMAND_FRESH = 1u << 2,
 };
 
 typedef struct {
   uint16_t p_load_dW;
   uint16_t v_cap_dV;
-  int32_t i_conv_dA;
+  int32_t i_out_dA;
   uint8_t status;
   bool vbus_ovp;
   bool vcap_ovp;
+  bool command_fresh;
 } scv2_telemetry_t;
 
 static uint16_t read_u16_le(const uint8_t *bytes)
@@ -90,10 +93,11 @@ bool Scv2Telemetry_Decode(uint32_t identifier,
 
   telemetry->p_load_dW = read_u16_le(&data[0]);
   telemetry->v_cap_dV = read_u16_le(&data[2]);
-  telemetry->i_conv_dA = read_i16_le(&data[4]);
+  telemetry->i_out_dA = read_i16_le(&data[4]);
   telemetry->status = data[7];
   telemetry->vbus_ovp = (data[7] & SCV2_STATUS_VBUS_OVP) != 0u;
   telemetry->vcap_ovp = (data[7] & SCV2_STATUS_VCAP_OVP) != 0u;
+  telemetry->command_fresh = (data[7] & SCV2_STATUS_COMMAND_FRESH) != 0u;
   return true;
 }
 ```
@@ -108,7 +112,7 @@ Do not cast the payload directly to a packed C struct. Explicit decoding avoids 
 
 - Load power: `0x1388 = 5000` → `500.0 W`
 - Capacitor voltage: `0x012C = 300` → `30.0 V`
-- Converter current: `0xFF9C = -100` → `-10.0 A`
+- Measured output current: `0xFF9C = -100` → `-10.0 A` (discharging)
 - Reserved byte: `0x00`
 - Status: `0x03` → both overvoltage flags are set
 

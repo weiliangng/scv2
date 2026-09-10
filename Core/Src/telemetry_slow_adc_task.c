@@ -47,7 +47,8 @@ static inline int16_t clamp_i16(int32_t v)
   return (int16_t)v;
 }
 
-static uint8_t make_status_code(const control_status_t *control_status)
+static uint8_t make_status_code(const control_status_t *control_status,
+                                bool can_command_fresh)
 {
   uint8_t status_code = 0u;
   if ((control_status->fault_bits & CONTROL_FAULT_VBUS_OVP) != 0u)
@@ -57,6 +58,10 @@ static uint8_t make_status_code(const control_status_t *control_status)
   if ((control_status->fault_bits & CONTROL_FAULT_VCAP_OVP) != 0u)
   {
     status_code |= CAN_TELEMETRY_STATUS_VCAP_OVP;
+  }
+  if (can_command_fresh)
+  {
+    status_code |= CAN_TELEMETRY_STATUS_COMMAND_FRESH;
   }
   return status_code;
 }
@@ -99,6 +104,7 @@ void TelemetrySlowAdcTask_Run(void const *argument)
 
   uint32_t last_tx_ms = HAL_GetTick() - period_ms;
   uint32_t last_can_bus_poll_ms = HAL_GetTick() - CAN_BUS_ACTIVITY_POLL_MS;
+  uint32_t previous_wake_tick = osKernelSysTick();
 
   for (;;)
   {
@@ -117,24 +123,30 @@ void TelemetrySlowAdcTask_Run(void const *argument)
 
       const float v_bus = g_latest.v_bus;
       const float i_load = g_latest.i_load;
-      const float i_conv = g_latest.i_conv;
+      const float i_out = g_latest.i_out;
       const float v_cap = g_latest.v_cap;
       const float p_load = v_bus * i_load;
       control_status_t control_status;
+      can_command_state_t can_command;
       ScapIo_ReadStatus(&control_status);
+      CanProtocol_ReadCommandSnapshot(&can_command);
+
+      const bool can_command_fresh =
+          (can_command.can_cmd_timestamp != 0u) &&
+          ((uint32_t)(now_ms - can_command.can_cmd_timestamp) <= SCAP_COMMAND_FRESH_TIMEOUT_MS);
 
       const uint16_t p_load_100mW = clamp_u16((int32_t)((p_load * 10.0f) + 0.5f));
       const uint16_t v_cap_100mV = clamp_u16((int32_t)((v_cap * 10.0f) + 0.5f));
-      const int16_t i_conv_100mA = clamp_i16((int32_t)((i_conv * 10.0f) + ((i_conv >= 0.0f) ? 0.5f : -0.5f)));
-      const uint8_t status_code = make_status_code(&control_status);
+      const int16_t i_out_100mA = clamp_i16((int32_t)((i_out * 10.0f) + ((i_out >= 0.0f) ? 0.5f : -0.5f)));
+      const uint8_t status_code = make_status_code(&control_status, can_command_fresh);
 
       uint8_t data[8];
       data[0] = (uint8_t)(p_load_100mW & 0xFFu);
       data[1] = (uint8_t)((p_load_100mW >> 8) & 0xFFu);
       data[2] = (uint8_t)((uint16_t)v_cap_100mV & 0xFFu);
       data[3] = (uint8_t)(((uint16_t)v_cap_100mV >> 8) & 0xFFu);
-      data[4] = (uint8_t)((uint16_t)i_conv_100mA & 0xFFu);
-      data[5] = (uint8_t)(((uint16_t)i_conv_100mA >> 8) & 0xFFu);
+      data[4] = (uint8_t)((uint16_t)i_out_100mA & 0xFFu);
+      data[5] = (uint8_t)(((uint16_t)i_out_100mA >> 8) & 0xFFu);
       data[6] = 0;
       data[7] = status_code;
 
@@ -145,6 +157,6 @@ void TelemetrySlowAdcTask_Run(void const *argument)
     }
 
     AppWatchdog_Heartbeat(APP_WATCHDOG_TASK_CONTROL);
-    osDelay(1);
+    (void)osDelayUntil(&previous_wake_tick, 1u);
   }
 }

@@ -25,7 +25,7 @@
  * See CAN_TELEMETRY.md in the repository root for a downstream decoder:
  *   bytes 0..1: load power in 0.1 W, unsigned
  *   bytes 2..3: capacitor voltage in 0.1 V, unsigned
- *   bytes 4..5: converter current in 0.1 A, signed two's complement
+ *   bytes 4..5: measured converter output current in 0.1 A, signed two's complement
  *   byte 6:     reserved, zero
  *   byte 7:     CAN_TELEMETRY_STATUS_* bitmask
  */
@@ -33,6 +33,7 @@ enum
 {
   CAN_TELEMETRY_STATUS_VBUS_OVP = 1u << 0,
   CAN_TELEMETRY_STATUS_VCAP_OVP = 1u << 1,
+  CAN_TELEMETRY_STATUS_COMMAND_FRESH = 1u << 2,
 };
 
 /* Command sent from DEVC to the supercap board. energy_buffer is little-endian. */
