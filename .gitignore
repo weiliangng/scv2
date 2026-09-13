@@ -10,6 +10,9 @@ __pycache__/
 # IDE
 .idea/
 
+# Local MCU firmware dumps
+mcu_dumps/
+
 # Astro documentation website
 website/node_modules/
 website/dist/

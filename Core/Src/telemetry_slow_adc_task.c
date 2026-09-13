@@ -121,11 +121,9 @@ void TelemetrySlowAdcTask_Run(void const *argument)
     {
       last_tx_ms = now_ms;
 
-      const float v_bus = g_latest.v_bus;
-      const float i_load = g_latest.i_load;
       const float i_out = g_latest.i_out;
       const float v_cap = g_latest.v_cap;
-      const float p_load = v_bus * i_load;
+      const float p_load = g_latest.p_chassis;
       control_status_t control_status;
       can_command_state_t can_command;
       ScapIo_ReadStatus(&control_status);

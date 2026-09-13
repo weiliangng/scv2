@@ -21,6 +21,8 @@ typedef struct
   float i_out_p;
   float i_out_n;
   float i_conv;
+  /* 2 ms moving-average chassis power, updated by the 50 kHz ADC ISR. */
+  float p_chassis;
   float p_set;
   bool dir;
 } latest_values_t;

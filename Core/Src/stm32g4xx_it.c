@@ -86,6 +86,53 @@ static inline void gpio_write_masked_bsrr(GPIO_TypeDef *port, uint16_t affect_ma
 static uint8_t g_swen_last_applied = 0xFFu; /* force first apply */
 static uint32_t dir_counter = 0;
 
+_Static_assert(SCAP_CHASSIS_POWER_AVG_SAMPLES > 0u,
+               "Chassis power average requires at least one sample");
+_Static_assert(SCAP_CHASSIS_POWER_AVG_SAMPLES <= UINT16_MAX,
+               "Chassis power average index must fit in uint16_t");
+
+static float s_chassis_power_samples[SCAP_CHASSIS_POWER_AVG_SAMPLES];
+static float s_chassis_power_average_w;
+static float s_chassis_power_initial_w;
+static uint16_t s_chassis_power_index;
+static uint16_t s_chassis_power_initialized_samples;
+
+static inline float ChassisPowerAverage_PushFromIsr(float sample_w)
+{
+  if (s_chassis_power_initialized_samples == 0u)
+  {
+    /* Logically prefill the window without an O(N) loop in the fast ISR. */
+    s_chassis_power_initial_w = sample_w;
+    s_chassis_power_samples[0] = sample_w;
+    s_chassis_power_average_w = sample_w;
+    s_chassis_power_initialized_samples = 1u;
+    s_chassis_power_index = (SCAP_CHASSIS_POWER_AVG_SAMPLES == 1u) ? 0u : 1u;
+    return s_chassis_power_average_w;
+  }
+
+  float oldest_w;
+  if (s_chassis_power_initialized_samples < SCAP_CHASSIS_POWER_AVG_SAMPLES)
+  {
+    oldest_w = s_chassis_power_initial_w;
+    s_chassis_power_initialized_samples++;
+  }
+  else
+  {
+    oldest_w = s_chassis_power_samples[s_chassis_power_index];
+  }
+
+  s_chassis_power_samples[s_chassis_power_index] = sample_w;
+  s_chassis_power_index++;
+  if (s_chassis_power_index >= SCAP_CHASSIS_POWER_AVG_SAMPLES)
+  {
+    s_chassis_power_index = 0u;
+  }
+
+  s_chassis_power_average_w +=
+      (sample_w - oldest_w) * (1.0f / (float)SCAP_CHASSIS_POWER_AVG_SAMPLES);
+  return s_chassis_power_average_w;
+}
+
 static uint8_t ScapSafety_FaultBits(float v_bus, float v_cap)
 {
   uint8_t faults = 0u;
@@ -291,6 +338,7 @@ void DMA1_Channel1_IRQHandler(void)
     // ADC2 (see `shared_state.h`): [0]=ILOAD differential (offset-binary)
     const uint16_t n_adc_iload = g_adc2_dma_buf[0] & 0x0FFFU;
     const float i_load = (A_ILOAD * (float)n_adc_iload) + B_ILOAD;
+    const float p_chassis = ChassisPowerAverage_PushFromIsr(v_bus * i_load);
 
     control_fast_command_t command;
     ScapIo_ReadFastCommand(&command);
@@ -424,6 +472,7 @@ void DMA1_Channel1_IRQHandler(void)
     g_latest.v_cap = v_cap;
     g_latest.i_load = i_load;
     g_latest.i_conv = i_conv;
+    g_latest.p_chassis = p_chassis;
     g_latest.dir = (GPIO_DIR_GPIO_Port->ODR & GPIO_DIR_Pin);
   }
   else
