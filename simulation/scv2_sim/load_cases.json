@@ -1,0 +1,427 @@
+{
+  "format": "scv2-load-cases-v1",
+  "base": {
+    "profile": "noisy_linear",
+    "duration": 60,
+    "dt": 0.0001,
+    "manual_load": 25,
+    "manual_budget": 80,
+    "manual_bus": 24,
+    "gains": [
+      1.06,
+      0.94
+    ],
+    "offsets": [
+      0.45,
+      -0.35
+    ],
+    "curvature": 0,
+    "learn_gain": true,
+    "load_min_W": -100,
+    "load_max_W": 300,
+    "load_slew_W_per_s": 2000,
+    "load_bandwidth_Hz": 10,
+    "load_noise_peak_W": 50,
+    "measurement_noise_peak_W": 50,
+    "noise_low_Hz": 100,
+    "noise_high_Hz": 1000,
+    "idle_seconds": 16,
+    "active_seconds": 4,
+    "noise_idle_scale": 0.1,
+    "dropout_start": 38,
+    "dropout_end": 40,
+    "target_energy": 30,
+    "initial_buffer": 30
+  },
+  "cases": [
+    {
+      "id": "startup_reversals",
+      "label": "60 s startup: accelerate, brake, reverse / both noise",
+      "tags": [
+        "startup",
+        "reversals",
+        "both"
+      ],
+      "overrides": {
+        "load_pattern": "startup_reversals",
+        "duration": 60,
+        "idle_seconds": 0,
+        "active_seconds": 10,
+        "initial_vcap": 20,
+        "dropout_start": 70,
+        "dropout_end": 72
+      }
+    },
+    {
+      "id": "alternating_both",
+      "label": "Full-range reversals / both noise",
+      "tags": [
+        "alternating",
+        "both",
+        "factorial"
+      ],
+      "overrides": {
+        "load_noise_peak_W": 50,
+        "measurement_noise_peak_W": 50
+      }
+    },
+    {
+      "id": "triangle_both",
+      "label": "Triangular acceleration / both noise",
+      "tags": [
+        "triangle",
+        "both",
+        "factorial"
+      ],
+      "overrides": {
+        "load_pattern": "triangle",
+        "load_frequency_Hz": 0.5,
+        "load_noise_peak_W": 50,
+        "measurement_noise_peak_W": 50
+      }
+    },
+    {
+      "id": "sine_both",
+      "label": "1 Hz varying demand / both noise",
+      "tags": [
+        "sine",
+        "both",
+        "factorial"
+      ],
+      "overrides": {
+        "load_pattern": "sine",
+        "load_frequency_Hz": 1,
+        "load_noise_peak_W": 50,
+        "measurement_noise_peak_W": 50
+      }
+    },
+    {
+      "id": "sine_10hz_both",
+      "label": "10 Hz small-signal demand / both noise",
+      "tags": [
+        "sine_10hz",
+        "both",
+        "factorial"
+      ],
+      "overrides": {
+        "load_pattern": "sine",
+        "load_frequency_Hz": 10,
+        "load_amplitude_W": 25,
+        "load_noise_peak_W": 50,
+        "measurement_noise_peak_W": 50
+      }
+    },
+    {
+      "id": "chirp_both",
+      "label": "0.2 to 10 Hz frequency sweep / both noise",
+      "tags": [
+        "chirp",
+        "both",
+        "factorial"
+      ],
+      "overrides": {
+        "load_pattern": "chirp",
+        "load_frequency_Hz": 0.2,
+        "load_chirp_end_Hz": 10,
+        "load_noise_peak_W": 50,
+        "measurement_noise_peak_W": 50
+      }
+    },
+    {
+      "id": "random_steps_both",
+      "label": "Random demand and dwell / both noise",
+      "tags": [
+        "random_steps",
+        "both",
+        "factorial"
+      ],
+      "overrides": {
+        "load_pattern": "random_steps",
+        "load_target_hold_s": 0.6,
+        "load_noise_peak_W": 50,
+        "measurement_noise_peak_W": 50,
+        "load_dwell_jitter": 0.5
+      }
+    },
+    {
+      "id": "acceleration_brake_both",
+      "label": "Accelerate, cruise, regenerate / both noise",
+      "tags": [
+        "acceleration_brake",
+        "both",
+        "factorial"
+      ],
+      "overrides": {
+        "load_pattern": "acceleration_brake",
+        "load_noise_peak_W": 50,
+        "measurement_noise_peak_W": 50
+      }
+    },
+    {
+      "id": "near_budget_both",
+      "label": "Demand around the power allowance / both noise",
+      "tags": [
+        "near_budget",
+        "both",
+        "factorial"
+      ],
+      "overrides": {
+        "load_pattern": "near_budget",
+        "load_frequency_Hz": 2,
+        "load_noise_peak_W": 50,
+        "measurement_noise_peak_W": 50
+      }
+    },
+    {
+      "id": "continuous_motion",
+      "label": "Continuous reversals, both noise paths",
+      "tags": [
+        "stress",
+        "continuous_motion",
+        "both"
+      ],
+      "overrides": {
+        "idle_seconds": 0
+      }
+    },
+    {
+      "id": "rare_motion",
+      "label": "56 s idle, 4 s motion",
+      "tags": [
+        "stress",
+        "rare_motion",
+        "both"
+      ],
+      "overrides": {
+        "idle_seconds": 56,
+        "duration": 60
+      }
+    },
+    {
+      "id": "noisy_idle",
+      "label": "Full noise while stationary",
+      "tags": [
+        "stress",
+        "noisy_idle",
+        "both"
+      ],
+      "overrides": {
+        "noise_idle_scale": 1
+      }
+    },
+    {
+      "id": "broadband",
+      "label": "Independent broadband noise, continuous random load",
+      "tags": [
+        "stress",
+        "broadband",
+        "both"
+      ],
+      "overrides": {
+        "load_noise_kind": "bandlimited",
+        "measurement_noise_kind": "bandlimited",
+        "load_pattern": "random_steps",
+        "idle_seconds": 0,
+        "load_dwell_jitter": 0.5
+      }
+    },
+    {
+      "id": "tone_100",
+      "label": "100 Hz noise in both paths",
+      "tags": [
+        "stress",
+        "tone_100",
+        "both"
+      ],
+      "overrides": {
+        "load_noise_kind": "tone",
+        "measurement_noise_kind": "tone",
+        "noise_tone_Hz": 100
+      }
+    },
+    {
+      "id": "tone_500",
+      "label": "500 Hz noise in both paths",
+      "tags": [
+        "stress",
+        "tone_500",
+        "both"
+      ],
+      "overrides": {
+        "load_noise_kind": "tone",
+        "measurement_noise_kind": "tone",
+        "noise_tone_Hz": 500
+      }
+    },
+    {
+      "id": "tone_1000",
+      "label": "1 kHz noise in both paths",
+      "tags": [
+        "stress",
+        "tone_1000",
+        "both"
+      ],
+      "overrides": {
+        "load_noise_kind": "tone",
+        "measurement_noise_kind": "tone",
+        "noise_tone_Hz": 1000
+      }
+    },
+    {
+      "id": "slow_slew",
+      "label": "1000 W/s sensitivity",
+      "tags": [
+        "stress",
+        "slow_slew",
+        "both"
+      ],
+      "overrides": {
+        "load_slew_W_per_s": 1000
+      }
+    },
+    {
+      "id": "fast_slew",
+      "label": "4000 W/s sensitivity",
+      "tags": [
+        "stress",
+        "fast_slew",
+        "both"
+      ],
+      "overrides": {
+        "load_slew_W_per_s": 4000
+      }
+    },
+    {
+      "id": "referee_delay",
+      "label": "250 ms referee delay and 50 ms jitter",
+      "tags": [
+        "stress",
+        "referee_delay",
+        "both"
+      ],
+      "overrides": {
+        "referee_delay": 0.25,
+        "referee_jitter": 0.05
+      }
+    },
+    {
+      "id": "referee_bias",
+      "label": "Independent referee gain and offset errors",
+      "tags": [
+        "stress",
+        "referee_bias",
+        "both"
+      ],
+      "overrides": {
+        "referee_power_gain": 1.02,
+        "referee_power_offset_W": 2,
+        "referee_energy_gain": 0.99,
+        "referee_energy_offset_J": 0.5
+      }
+    },
+    {
+      "id": "energy_dropout",
+      "label": "Energy dropout across a load reversal",
+      "tags": [
+        "stress",
+        "energy_dropout",
+        "both"
+      ],
+      "overrides": {
+        "dropout_start": 17.3,
+        "dropout_end": 19.3
+      }
+    },
+    {
+      "id": "both_dropout",
+      "label": "Power and energy dropout during motion",
+      "tags": [
+        "stress",
+        "both_dropout",
+        "both"
+      ],
+      "overrides": {
+        "dropout_start": 17.3,
+        "dropout_end": 19.3,
+        "power_dropout": true
+      }
+    },
+    {
+      "id": "low_capacitor",
+      "label": "Little initial capacitor headroom",
+      "tags": [
+        "stress",
+        "low_capacitor",
+        "both"
+      ],
+      "overrides": {
+        "initial_vcap": 5.5,
+        "idle_seconds": 0
+      }
+    },
+    {
+      "id": "large_tolerance",
+      "label": "Larger directional affine tolerances",
+      "tags": [
+        "stress",
+        "large_tolerance",
+        "both"
+      ],
+      "overrides": {
+        "gains": [
+          1.12,
+          0.88
+        ],
+        "offsets": [
+          0.8,
+          -0.7
+        ]
+      }
+    },
+    {
+      "id": "full_capacitor",
+      "label": "Full capacitor: idle then demand / both noise",
+      "tags": [
+        "stress",
+        "both",
+        "headroom"
+      ],
+      "overrides": {
+        "initial_vcap": 26.3,
+        "idle_seconds": 2,
+        "active_seconds": 4,
+        "duration": 12
+      }
+    },
+    {
+      "id": "empty_capacitor",
+      "label": "Empty capacitor: demand then regen / both noise",
+      "tags": [
+        "stress",
+        "both",
+        "headroom"
+      ],
+      "overrides": {
+        "initial_vcap": 5.26,
+        "idle_seconds": 0,
+        "active_seconds": 4,
+        "load_start_high": true,
+        "duration": 12
+      }
+    },
+    {
+      "id": "can_bus_down",
+      "label": "Electrical CAN/link failure / both noise",
+      "tags": [
+        "dropout",
+        "bus_down"
+      ],
+      "overrides": {
+        "bus_dropout_start": 17.3,
+        "bus_dropout_end": 19.3,
+        "dropout_start": 1000000.0,
+        "dropout_end": 1000001.0
+      }
+    }
+  ]
+}

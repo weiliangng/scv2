@@ -33,7 +33,10 @@
 #include "referee_uart.h"
 #include "eeprom_emul.h"
 #include "scap_io_owner.h"
+#include "scap_adaptive.h"
 #include "app_watchdog.h"
+#include "app_diagnostics.h"
+#include "crash_journal_flash.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -180,6 +183,8 @@ void NMI_Handler(void)
 
   /* USER CODE END NonMaskableInt_IRQn 0 */
   /* USER CODE BEGIN NonMaskableInt_IRQn 1 */
+  if (CrashJournalFlash_HandleEccNmi())
+    return;
   if (__HAL_FLASH_GET_FLAG(FLASH_FLAG_ECCD))
   {
     if (CleanupPhase == 1U)
@@ -217,61 +222,49 @@ void NMI_Handler(void)
 /**
   * @brief This function handles Hard fault interrupt.
   */
-void HardFault_Handler(void)
+__attribute__((naked)) void HardFault_Handler(void)
 {
-  /* USER CODE BEGIN HardFault_IRQn 0 */
-
-  /* USER CODE END HardFault_IRQn 0 */
-  while (1)
-  {
-    /* USER CODE BEGIN W1_HardFault_IRQn 0 */
-    /* USER CODE END W1_HardFault_IRQn 0 */
-  }
+  __asm volatile("tst lr, #4\n"
+                 "ite eq\n"
+                 "mrseq r0, msp\n"
+                 "mrsne r0, psp\n"
+                 "b AppDiagnostics_FaultFromStack\n");
 }
 
 /**
   * @brief This function handles Memory management fault.
   */
-void MemManage_Handler(void)
+__attribute__((naked)) void MemManage_Handler(void)
 {
-  /* USER CODE BEGIN MemoryManagement_IRQn 0 */
-
-  /* USER CODE END MemoryManagement_IRQn 0 */
-  while (1)
-  {
-    /* USER CODE BEGIN W1_MemoryManagement_IRQn 0 */
-    /* USER CODE END W1_MemoryManagement_IRQn 0 */
-  }
+  __asm volatile("tst lr, #4\n"
+                 "ite eq\n"
+                 "mrseq r0, msp\n"
+                 "mrsne r0, psp\n"
+                 "b AppDiagnostics_FaultFromStack\n");
 }
 
 /**
   * @brief This function handles Prefetch fault, memory access fault.
   */
-void BusFault_Handler(void)
+__attribute__((naked)) void BusFault_Handler(void)
 {
-  /* USER CODE BEGIN BusFault_IRQn 0 */
-
-  /* USER CODE END BusFault_IRQn 0 */
-  while (1)
-  {
-    /* USER CODE BEGIN W1_BusFault_IRQn 0 */
-    /* USER CODE END W1_BusFault_IRQn 0 */
-  }
+  __asm volatile("tst lr, #4\n"
+                 "ite eq\n"
+                 "mrseq r0, msp\n"
+                 "mrsne r0, psp\n"
+                 "b AppDiagnostics_FaultFromStack\n");
 }
 
 /**
   * @brief This function handles Undefined instruction or illegal state.
   */
-void UsageFault_Handler(void)
+__attribute__((naked)) void UsageFault_Handler(void)
 {
-  /* USER CODE BEGIN UsageFault_IRQn 0 */
-
-  /* USER CODE END UsageFault_IRQn 0 */
-  while (1)
-  {
-    /* USER CODE BEGIN W1_UsageFault_IRQn 0 */
-    /* USER CODE END W1_UsageFault_IRQn 0 */
-  }
+  __asm volatile("tst lr, #4\n"
+                 "ite eq\n"
+                 "mrseq r0, msp\n"
+                 "mrsne r0, psp\n"
+                 "b AppDiagnostics_FaultFromStack\n");
 }
 
 /**
@@ -474,6 +467,8 @@ void DMA1_Channel1_IRQHandler(void)
     g_latest.i_conv = i_conv;
     g_latest.p_chassis = p_chassis;
     g_latest.dir = (GPIO_DIR_GPIO_Port->ODR & GPIO_DIR_Pin);
+    ScapAdaptive_AccumulateFromIsr(irq_start_cycles,v_bus,v_cap,i_load,i_limit,
+        n_adc_iload!=0u && n_adc_iload!=4095u && n_adc_vbus!=0u && n_adc_vbus!=4095u);
   }
   else
   {
@@ -663,6 +658,7 @@ void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t ErrorSt
 {
   if ((ErrorStatusITs & FDCAN_IT_BUS_OFF) != 0U)
   {
+    CanProtocol_NoteBusFailure();
     /* FDCAN requires software to leave INIT after bus-off. */
     CLEAR_BIT(hfdcan->Instance->CCCR, FDCAN_CCCR_INIT);
   }
@@ -697,3 +693,11 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 }
 
 /* USER CODE END 1 */
+
+/* Completed transmissions are positive ACK evidence even when no command ID
+ * is being sent by the peer. Failed/cancelled transmissions do not enter here. */
+void HAL_FDCAN_TxBufferCompleteCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t BufferIndexes)
+{
+  if (hfdcan->Instance == FDCAN1 && BufferIndexes != 0u)
+    CanProtocol_NoteAcknowledgedTx(HAL_GetTick());
+}

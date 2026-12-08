@@ -39,7 +39,9 @@
 #include "nvm_eeprom.h"
 #include "stm32g4xx_ll_dac.h"
 #include "scap_io_owner.h"
+#include "scap_adaptive.h"
 #include "app_watchdog.h"
+#include "app_diagnostics.h"
 
 /* USER CODE END Includes */
 
@@ -91,13 +93,13 @@ osThreadId usbCDCTxTaskHandle;
 uint32_t usbCDCTxTaskBuffer[ 256 ];
 osStaticThreadDef_t usbCDCTxTaskControlBlock;
 osThreadId telemetryTaskHandle;
-uint32_t telemetryTaskBuffer[ 512 ];
+uint32_t telemetryTaskBuffer[ 640 ];
 osStaticThreadDef_t telemetryTaskControlBlock;
 osThreadId slowAdcTaskHandle;
-uint32_t myTask04Buffer[ 128 ];
+uint32_t myTask04Buffer[ SCAP_SLOW_TASK_STACK_WORDS ];
 osStaticThreadDef_t myTask04ControlBlock;
 osThreadId cliTaskHandle;
-uint32_t myTask05Buffer[ 2048 ];
+uint32_t myTask05Buffer[ 1536 ];
 osStaticThreadDef_t myTask05ControlBlock;
 osThreadId uartParsingTaskHandle;
 uint32_t myTask06Buffer[ 256 ];
@@ -162,7 +164,11 @@ int main(void)
 
   /* USER CODE BEGIN 1 */
   const bool was_iwdg_reset = (__HAL_RCC_GET_FLAG(RCC_FLAG_IWDGRST) != RESET);
+  AppDiagnostics_CaptureReset(RCC->CSR, was_iwdg_reset ? 1u : 0u);
   __HAL_RCC_CLEAR_RESET_FLAGS();
+  /* Automatic crash persistence precedes the watchdog latch and every control
+   * peripheral. This path cannot resume switching after a watchdog failure. */
+  AppDiagnostics_BootJournal();
   if (was_iwdg_reset){while (1){}}//hang forever
   /* USER CODE END 1 */
 
@@ -222,9 +228,13 @@ int main(void)
   {
     Error_Handler();
   }
+  if (HAL_FDCAN_ConfigInterruptLines(&hfdcan1, FDCAN_IT_GROUP_SMSG, FDCAN_INTERRUPT_LINE0) != HAL_OK)
+  {
+    Error_Handler();
+  }
   if (HAL_FDCAN_ActivateNotification(&hfdcan1,
-                                      FDCAN_IT_RX_FIFO0_NEW_MESSAGE | FDCAN_IT_BUS_OFF,
-                                      0u) != HAL_OK)
+                                      FDCAN_IT_RX_FIFO0_NEW_MESSAGE | FDCAN_IT_BUS_OFF | FDCAN_IT_TX_COMPLETE,
+                                      FDCAN_TX_BUFFER0 | FDCAN_TX_BUFFER1 | FDCAN_TX_BUFFER2) != HAL_OK)
   {
     Error_Handler();
   }
@@ -331,15 +341,16 @@ int main(void)
   usbCDCTxTaskHandle = osThreadCreate(osThread(usbCDCTxTask), NULL);
 
   /* definition and creation of telemetryTask */
-  osThreadStaticDef(telemetryTask, StartTelemetryTask, osPriorityNormal, 0, 512, telemetryTaskBuffer, &telemetryTaskControlBlock);
+  osThreadStaticDef(telemetryTask, StartTelemetryTask, osPriorityNormal, 0, 640, telemetryTaskBuffer, &telemetryTaskControlBlock);
   telemetryTaskHandle = osThreadCreate(osThread(telemetryTask), NULL);
 
   /* definition and creation of slowAdcTask */
-  osThreadStaticDef(slowAdcTask, StartSlowAdcTask, osPriorityLow, 0, 128, myTask04Buffer, &myTask04ControlBlock);
+  /* The periodic controller must not wait behind telemetry formatting or CLI work. */
+  osThreadStaticDef(slowAdcTask, StartSlowAdcTask, osPriorityAboveNormal, 0, SCAP_SLOW_TASK_STACK_WORDS, myTask04Buffer, &myTask04ControlBlock);
   slowAdcTaskHandle = osThreadCreate(osThread(slowAdcTask), NULL);
 
   /* definition and creation of cliTask */
-  osThreadStaticDef(cliTask, StartCliTask, osPriorityLow, 0, 2048, myTask05Buffer, &myTask05ControlBlock);
+  osThreadStaticDef(cliTask, StartCliTask, osPriorityLow, 0, 1536, myTask05Buffer, &myTask05ControlBlock);
   cliTaskHandle = osThreadCreate(osThread(cliTask), NULL);
 
   /* definition and creation of uartParsingTask */
@@ -1314,9 +1325,10 @@ void StartTelemetryTask(void const * argument)
     const uint32_t dac1_ch2 = HAL_DAC_GetValue(&hdac1, DAC_CHANNEL_2) & 0x0FFFu;
     const uint32_t dac3_ch1 = HAL_DAC_GetValue(&hdac3, DAC_CHANNEL_1) & 0x0FFFu;
     const uint32_t dac3_ch2 = HAL_DAC_GetValue(&hdac3, DAC_CHANNEL_2) & 0x0FFFu;
+    scap_adaptive_status_t st;ScapAdaptive_ReadStatus(&st);
     int len = snprintf(msg,
                        sizeof(msg),
-                       "T1,%lu,%lu,%lu,%lu,%lu,%u,%u,%u,%u,%u,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%u,%u,%u,%u,%u,%u,%u,%u,%lu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%d,%u,%u,%u,%u,%u,%ld,%ld,%u,%u,%u,%ld,%ld,%lu\r\n",
+                       "T2,%lu,%lu,%lu,%lu,%lu,%u,%u,%u,%u,%u,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%u,%u,%u,%u,%u,%u,%u,%u,%lu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%d,%u,%u,%u,%u,%u,%ld,%ld,%u,%u,%u,%ld,%ld,%lu,%lu,%lu,%ld,%ld,%ld,%lu,%lu,%lu,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%lu,%lu,%lu,%lu,%ld,%lu,%lu,%lu\r\n",
                        (unsigned long)hello_seq++,
                        (unsigned long)adc_seq_hz,
                        (unsigned long)dbg_stats.telemetry_records_dropped,
@@ -1385,8 +1397,32 @@ void StartTelemetryTask(void const * argument)
                        (unsigned)cap_monitor_status.derate_count,
                        (long)cap_monitor_status.last_energy_gain_mj,
                        (long)cap_monitor_status.last_vcap_gain_mv,
-                       (unsigned long)can_tx_enqueue_failures);
-    if (len > 0)
+                       (unsigned long)can_tx_enqueue_failures,
+                       (unsigned long)(st.algorithm),
+                       (unsigned long)(st.feedback),
+                       (long)((int32_t)(st.budget*1000.0f)),
+                       (long)((int32_t)(st.pi_trim*1000.0f)),
+                       (long)((int32_t)(st.pi_z*1000.0f)),
+                       (unsigned long)(st.flags),
+                       (unsigned long)(st.map_version),
+                       (unsigned long)(st.checkpoint_generation),
+                       (long)((int32_t)(st.theta[0]*1000000.0f)),
+                       (long)((int32_t)(st.theta[1]*1000000.0f)),
+                       (long)((int32_t)(st.theta[2]*1000000.0f)),
+                       (long)((int32_t)(st.theta[3]*1000000.0f)),
+                       (long)((int32_t)(st.coefficients[0]*1000.0f)),
+                       (long)((int32_t)(st.coefficients[1]*1000.0f)),
+                       (long)((int32_t)(st.coefficients[2]*1000.0f)),
+                       (long)((int32_t)(st.coefficients[3]*1000.0f)),
+                       (unsigned long)(st.windows[0]),
+                       (unsigned long)(st.windows[1]),
+                       (unsigned long)(st.accepted),
+                       (unsigned long)(st.rejected),
+                       (long)((int32_t)(st.sigma*1000.0f)),
+                       (unsigned long)((CanProtocol_IsLinkHealthy(now_ms)?1u:0u)),
+                       (unsigned long)((can_valid ? (uint32_t)(now_ms-can_command.can_cmd_timestamp) : UINT32_MAX)),
+                       (unsigned long)(now_ms));
+    if (len > 0 && (size_t)len < sizeof(msg))
     {
       size_t msg_len = (size_t)len;
       if (msg_len >= sizeof(msg))

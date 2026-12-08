@@ -1,0 +1,13 @@
+{
+  "gains": [
+    1.06,
+    0.94
+  ],
+  "load_gain": 1.02,
+  "load_offset": 0.08,
+  "bus_gain": 0.99,
+  "curvature": 0.15,
+  "referee_delay": 0.18,
+  "referee_jitter": 0.04,
+  "assumed_delay": 0.1
+}

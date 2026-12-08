@@ -143,13 +143,13 @@ telemetry off
 telemetry toggle
 ```
 
-Controls the `T1` telemetry mirror on the same USB connection as the CLI:
+Controls the `T2` telemetry mirror on the same USB connection as the CLI:
 
 - `on` starts a telemetry record approximately every 10 ms.
 - `off` stops the USB mirror and is recommended for interactive CLI use.
 - `toggle` changes the current setting.
 
-This command never stops the separate, always-on USART1 telemetry output. When USB telemetry is enabled, `T1,...` CSV lines are expected to appear between the prompt and command responses.
+This command never stops the separate, always-on USART1 telemetry output. When USB telemetry is enabled, `T2,...` CSV lines are expected to appear between the prompt and command responses.
 
 For a graphical telemetry view, use the separate
 [SCV2 Dashboard setup guide](https://github.com/weiliangng/scv2-dashboard/blob/main/docs/SETUP.md).
@@ -424,3 +424,52 @@ The physical `Switch enable output (SWEN) pin` line is the relevant confirmation
 - [SCV2 Dashboard setup guide](https://github.com/weiliangng/scv2-dashboard/blob/main/docs/SETUP.md)
 - [Downstream CAN telemetry receiver guide](CAN_TELEMETRY.md)
 - [`agent.md`](agent.md), the advanced firmware, telemetry, and bench-test reference
+
+## Adaptive numerical diagnostic
+
+`diag runtime` is read-only and also works with bus power present. It reports
+the build timestamp, reset flags, six task stack watermarks, ADC ISR and control
+timing, learner excitation/validity, and any retained watchdog/exception record.
+For an unexpected reset, read it after the first manual recovery and before
+another reset. It does not enable switching or write flash. Stack watermarks
+and sampled maxima describe exercised paths, not guaranteed worst cases.
+See [runtime investigation and measured scheduling changes](docs/RUNTIME_DIAGNOSTICS_2026-12-08.md).
+
+`diag crashes` reads the bounded 4 KiB flash crash journal as CSV, newest first.
+Watchdog/exception evidence is now saved automatically at early boot, before
+the watchdog shutdown latch, without requiring USB or a person to reset the
+board. Committed records survive power cycles and normal application reflashes.
+`diag runtime` includes journal counts, build tag and boot-save status. Neither
+command writes flash. See [journal limits and hardware validation](docs/CRASH_JOURNAL.md).
+
+`diag adaptive` runs 64 isolated single-precision information-update, four-variable
+solve and inverse-map fixtures. It requires UVLO active and SWEN off, checks those
+conditions throughout, and yields between fixtures. It does not publish learned
+calibration, change control mode, write DAC/DIR/SWEN or save calibration. The
+result includes DWT cycle counts under normal interrupts and CLI/slow-task stack
+watermarks. This is a numerical/resource diagnostic, not live adaptive control.
+See [on-board results](docs/ON_BOARD_DIAGNOSTICS.md).
+
+
+### Adaptive control and persistence
+
+`learn status` reports the applied gain/offset map, A/B coefficients, feedback
+phase, flags, map version and EEPROM checkpoint generation. `learn mode
+legacy|pi|adaptive` requests a slow-owner mode change (adaptive is the default).
+`learn save` queues a learned checkpoint until a quiet SWEN-off window. It does
+not force switching off. The dashboard Board calibration tab displays the same
+reported state and has a Save learned checkpoint button over USB.
+
+`learn set <charge_gain> <charge_offset_A> <discharge_gain> <discharge_offset_A>`
+is a diagnostic/import operation requiring UVLO and SWEN off. It resets the fit
+history and stages the bounded map; use `learn save` to persist it. Ordinary
+learning preserves its information matrix across reboots as well as the map.
+Base `cal` writes/load/save require `learn mode legacy` to have taken effect
+and SWEN off. Base calibration and learned checkpoint occupy separate keys.
+
+`diag adaptive` is UVLO/SWEN-off only. It checks 64 numerical fits, 120 complete
+C weighted-learning observations and isolated synthetic observer arithmetic.
+It does not publish its synthetic fit or alter the live learned map.
+
+See [packet holdover and telemetry](docs/PACKET_HOLDOVER.md) for states and
+[on-board validation](docs/ON_BOARD_DIAGNOSTICS.md) for measured limits.

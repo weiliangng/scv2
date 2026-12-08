@@ -5,6 +5,8 @@
 volatile can_command_state_t g_can_command;
 static volatile uint32_t s_can_bus_activity_timestamp;
 static volatile bool s_can_bus_activity_seen;
+static volatile uint32_t s_can_ack_timestamp;
+static volatile bool s_can_ack_seen;
 
 bool CanProtocol_TryAcceptCommand(const uint8_t *data, size_t data_len, uint32_t timestamp_ms)
 {
@@ -17,8 +19,7 @@ bool CanProtocol_TryAcceptCommand(const uint8_t *data, size_t data_len, uint32_t
   const uint8_t power_w = data[2];
   const uint16_t energy_j = (uint16_t)data[3] | ((uint16_t)data[4] << 8);
 
-  if ((enable_module > 1u) ||
-      (power_w < CAN_POWER_MIN_W) || (power_w > CAN_POWER_MAX_W) ||
+  if ((enable_module > 1u) || (power_w < CAN_POWER_MIN_W) || (power_w > CAN_POWER_MAX_W) ||
       ((energy_j > CAN_ENERGY_MAX_J) && (energy_j != CAN_ENERGY_DISABLED_MAGIC_J)))
   {
     return false;
@@ -70,8 +71,7 @@ bool CanProtocol_IsBusActive(uint32_t now_ms)
     __enable_irq();
   }
 
-  return activity_seen &&
-         ((uint32_t)(now_ms - activity_timestamp) <= CAN_BUS_ACTIVITY_TIMEOUT_MS);
+  return activity_seen && ((uint32_t)(now_ms - activity_timestamp) <= CAN_BUS_ACTIVITY_TIMEOUT_MS);
 }
 
 void CanProtocol_ReadCommandSnapshot(can_command_state_t *snapshot)
@@ -92,4 +92,24 @@ void CanProtocol_ReadCommandSnapshot(can_command_state_t *snapshot)
   {
     __enable_irq();
   }
+}
+
+void CanProtocol_NoteAcknowledgedTx(uint32_t now_ms)
+{
+  s_can_ack_timestamp = now_ms;
+  s_can_ack_seen = true;
+}
+void CanProtocol_NoteBusFailure(void)
+{
+  s_can_ack_seen = false;
+  s_can_bus_activity_seen = false;
+}
+bool CanProtocol_IsLinkHealthy(uint32_t now_ms)
+{
+  FDCAN_ProtocolStatusTypeDef status;
+  if (HAL_FDCAN_GetProtocolStatus(&hfdcan1, &status) != HAL_OK || status.BusOff)
+    return false;
+  return CanProtocol_IsBusActive(now_ms) ||
+         (s_can_ack_seen &&
+          (uint32_t)(now_ms - s_can_ack_timestamp) <= CAN_BUS_ACTIVITY_TIMEOUT_MS);
 }

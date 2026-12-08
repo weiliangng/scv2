@@ -43,6 +43,11 @@ add_subdirectory(cmake/stm32cubemx)
 # other sources at the selected preset's optimization level.
 set_source_files_properties(Core/Src/stm32g4xx_it.c Core/Src/capacitor_monitor.c PROPERTIES COMPILE_OPTIONS "-O2")
 
+set_source_files_properties(Core/Src/scap_adaptive_math.c Core/Src/scap_adaptive_core.c Core/Src/scap_adaptive.c Core/Src/scap_io_owner.c Core/Src/telemetry_slow_adc_task.c Core/Src/scap_adaptive_checkpoint.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
+
+set_source_files_properties(Core/Src/scap_adaptive.c PROPERTIES COMPILE_OPTIONS "-O2;-fstack-usage")
+set_source_files_properties(Core/Src/app_diagnostics.c Core/Src/crash_journal.c Core/Src/crash_journal_flash.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
+
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined library search paths
@@ -61,12 +66,22 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/telemetry_uart.c
     Core/Src/telemetry_slow_adc_task.c
     Core/Src/referee_uart.c
+    Core/Src/scap_power_policy.c
+    Core/Src/scap_adaptive_math.c
+    Core/Src/scap_adaptive.c
+    Core/Src/scap_adaptive_core.c
+    Core/Src/scap_adaptive_checkpoint.c
     Core/Src/scap_io_owner.c
     Core/Src/nvm_eeprom.c
+    Core/Src/app_diagnostics.c
+    Core/Src/crash_journal.c
+    Core/Src/crash_journal_flash.c
     Core/Src/app_watchdog.c
     Middlewares/ST/EEPROM_Emul/Core/eeprom_emul.c
     Middlewares/ST/EEPROM_Emul/Porting/STM32G4/flash_interface.c
 )
+
+target_link_options(${CMAKE_PROJECT_NAME} PRIVATE "-Wl,--build-id=sha1")
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE

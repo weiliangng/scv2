@@ -1,0 +1,33 @@
+{
+  "profile": "noisy_linear",
+  "duration": 60,
+  "dt": 0.0001,
+  "manual_load": 25,
+  "manual_budget": 80,
+  "manual_bus": 24,
+  "gains": [
+    1.06,
+    0.94
+  ],
+  "offsets": [
+    0.45,
+    -0.35
+  ],
+  "curvature": 0,
+  "learn_gain": true,
+  "load_min_W": -100,
+  "load_max_W": 300,
+  "load_slew_W_per_s": 2000,
+  "load_bandwidth_Hz": 10,
+  "load_noise_peak_W": 50,
+  "measurement_noise_peak_W": 50,
+  "noise_low_Hz": 100,
+  "noise_high_Hz": 1000,
+  "idle_seconds": 16,
+  "active_seconds": 4,
+  "noise_idle_scale": 0.1,
+  "dropout_start": 38,
+  "dropout_end": 40,
+  "target_energy": 30,
+  "initial_buffer": 30
+}

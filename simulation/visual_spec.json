@@ -1,0 +1,46 @@
+{
+  "purpose": "Compare controllers on identical synthetic inputs and expose limited learning coverage",
+  "form": "Four aligned time-series panels; no statistical uncertainty claims from a single seed",
+  "references": "Reliability/scaling/calibration line-chart patterns from scientific-visual-table-style",
+  "size_inches": [
+    11,
+    9
+  ],
+  "background": "white",
+  "adaptive": "#1F6F5F",
+  "baseline": "#888888",
+  "pi": "#252525",
+  "outage": "#C84B31 at 9% opacity",
+  "redundancy": "solid, dashed, dotted controller traces",
+  "outputs": [
+    "comparison.png at 180 dpi",
+    "comparison.svg",
+    "CSV",
+    "config.json",
+    "source_manifest.json"
+  ],
+  "limits": "Power plots use 100 Hz point samples. Metrics integrate every physics step; sub-10ms peaks may not appear.",
+  "inspection": "Inspect color PNG and grayscale at final readable size; no 3D or decorative effects",
+  "disturbance_diagnostic": {
+    "claim": "The simulation resolves independent physical and sensor noise while bounding the slow load envelope and its slew",
+    "source": "adaptive.csv (100 Hz context) and adaptive_highrate.csv (physics-rate one-second window)",
+    "form": "Four aligned panels: full-run envelope, ramp detail, noise detail, noise periodogram",
+    "dimensions_inches": [
+      11,
+      10
+    ],
+    "metrics": "Power in W; time in s/ms; Hann-window PSD in W^2/Hz on logarithmic y",
+    "order": [
+      "physical noise gray dashed",
+      "measurement noise teal solid"
+    ],
+    "seed_count": 1,
+    "uncertainty": "Deterministic injected signals; no confidence interval",
+    "annotations": "Declared 100..1000 Hz noise band; +/-50 W upper bounds, finite-window spectral leakage noted",
+    "outputs": [
+      "disturbance.png at 180 dpi",
+      "disturbance.svg"
+    ],
+    "references": "Astra governing ordered trend/small-multiple grammar; fixed legend order and grayscale line redundancy"
+  }
+}

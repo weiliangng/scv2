@@ -1,4 +1,7 @@
 #include "scap_io_owner.h"
+#include "scap_power_policy.h"
+#include "scap_adaptive.h"
+#include <math.h>
 
 #include "main.h"
 
@@ -21,97 +24,10 @@ static control_decision_t s_last_decision = CONTROL_DECISION_IDLE;
 static bool s_swen_observed_on;
 static uint32_t s_swen_transition_ms;
 
-typedef enum
-{
-  POWER_TRANSFER_CONTINUOUS = 0,
-  POWER_TRANSFER_LP_BURST,
-} power_transfer_mode_t;
-
-typedef enum
-{
-  BURST_UNSEEDED_IDLE = 0,
-  BURST_CHARGING,
-  BURST_IDLE_AFTER_CHARGE,
-  BURST_DISCHARGING,
-  BURST_IDLE_AFTER_DISCHARGE,
-} burst_state_t;
-
-_Static_assert(SCAP_BURST_ENERGY_LOW_EXTREME_J < SCAP_BURST_ENERGY_LOW_J,
-               "Low-energy reversal threshold must be below the restart threshold");
-_Static_assert(SCAP_BURST_ENERGY_LOW_J < SCAP_BURST_ENERGY_HIGH_J,
-               "Burst energy thresholds must be ordered");
-_Static_assert(SCAP_BURST_ENERGY_HIGH_J < SCAP_BURST_ENERGY_HIGH_EXTREME_J,
-               "High-energy reversal threshold must exceed the restart threshold");
 _Static_assert(SCAP_BURST_ENERGY_HIGH_EXTREME_J <= COMMAND_ENERGY_MAX_J,
                "High-energy reversal threshold must be reachable by command input");
 
-static power_transfer_mode_t s_power_transfer_mode = POWER_TRANSFER_CONTINUOUS;
-static burst_state_t s_burst_state = BURST_UNSEEDED_IDLE;
-
-static void BurstController_Reset(void)
-{
-  s_power_transfer_mode = POWER_TRANSFER_CONTINUOUS;
-  s_burst_state = BURST_UNSEEDED_IDLE;
-}
-
-static burst_state_t BurstController_Step(uint16_t energy_j)
-{
-  switch (s_burst_state)
-  {
-  case BURST_UNSEEDED_IDLE:
-    if (energy_j >= SCAP_BURST_ENERGY_HIGH_J)
-    {
-      s_burst_state = BURST_CHARGING;
-    }
-    else if (energy_j <= SCAP_BURST_ENERGY_LOW_J)
-    {
-      s_burst_state = BURST_DISCHARGING;
-    }
-    break;
-
-  case BURST_CHARGING:
-    if (energy_j <= SCAP_BURST_ENERGY_LOW_J)
-    {
-      s_burst_state = BURST_IDLE_AFTER_CHARGE;
-    }
-    break;
-
-  case BURST_IDLE_AFTER_CHARGE:
-    if (energy_j >= SCAP_BURST_ENERGY_HIGH_J)
-    {
-      s_burst_state = BURST_CHARGING;
-    }
-    else if (energy_j <= SCAP_BURST_ENERGY_LOW_EXTREME_J)
-    {
-      s_burst_state = BURST_DISCHARGING;
-    }
-    break;
-
-  case BURST_DISCHARGING:
-    if (energy_j >= SCAP_BURST_ENERGY_HIGH_J)
-    {
-      s_burst_state = BURST_IDLE_AFTER_DISCHARGE;
-    }
-    break;
-
-  case BURST_IDLE_AFTER_DISCHARGE:
-    if (energy_j <= SCAP_BURST_ENERGY_LOW_J)
-    {
-      s_burst_state = BURST_DISCHARGING;
-    }
-    else if (energy_j >= SCAP_BURST_ENERGY_HIGH_EXTREME_J)
-    {
-      s_burst_state = BURST_CHARGING;
-    }
-    break;
-
-  default:
-    s_burst_state = BURST_UNSEEDED_IDLE;
-    break;
-  }
-
-  return s_burst_state;
-}
+static scap_power_policy_t s_power_policy;
 
 static void gpio_write_masked_bsrr(GPIO_TypeDef *port, uint16_t affect_mask, uint16_t desired)
 {
@@ -122,10 +38,15 @@ static void gpio_write_masked_bsrr(GPIO_TypeDef *port, uint16_t affect_mask, uin
 
 static void publish_fast_command(const control_fast_command_t *command)
 {
+  const uint32_t p = __get_PRIMASK();
+  __disable_irq();
+  ScapAdaptive_CommitMap();
   const uint8_t next = (uint8_t)(s_fast_command_index ^ 1u);
   s_fast_commands[next] = *command;
   __DMB();
   s_fast_command_index = next;
+  if (!p)
+    __enable_irq();
 }
 
 static bool SwenObserveOutput(uint32_t now_ms)
@@ -158,6 +79,8 @@ void ScapIo_Init(void)
       .p_set_w = 0.0f,
       .swen_output_request = false,
   };
+  ScapAdaptive_Init();
+  ScapAdaptive_CommitMap();
   s_fast_commands[0] = disabled;
   s_fast_commands[1] = disabled;
   s_fast_command_index = 0u;
@@ -171,11 +94,10 @@ void ScapIo_Init(void)
   s_status.decision = CONTROL_DECISION_IDLE;
   s_status.swen_request = false;
   s_last_decision = CONTROL_DECISION_IDLE;
-  BurstController_Reset();
+  ScapPowerPolicy_Reset(&s_power_policy);
 
   /* HCM is the normal algorithm mode.  Direct mode leaves these pins alone. */
-  gpio_write_masked_bsrr(GPIOB, GPIO_MODEMSB_Pin | GPIO_MODELSB_Pin,
-                         GPIO_MODELSB_Pin);
+  gpio_write_masked_bsrr(GPIOB, GPIO_MODEMSB_Pin | GPIO_MODELSB_Pin, GPIO_MODELSB_Pin);
   gpio_write_masked_bsrr(GPIOB, GPIO_DIR_Pin | GPIO_SWEN_Pin, 0u);
   gpio_write_masked_bsrr(GPIO_LED_GPIO_Port, GPIO_LED_Pin, 0u);
   s_swen_observed_on = false;
@@ -227,15 +149,24 @@ const char *ScapIo_DecisionName(control_decision_t decision)
 {
   switch (decision)
   {
-  case CONTROL_DECISION_DISABLE: return "fault";
-  case CONTROL_DECISION_IDLE: return "idle";
-  case CONTROL_DECISION_NO_SOURCE: return "no-source";
-  case CONTROL_DECISION_MANUAL_SET_ALGO: return "manual";
-  case CONTROL_DECISION_CAN_ALGO: return "can";
-  case CONTROL_DECISION_UART_ALGO: return "uart";
-  case CONTROL_DECISION_MEASURE: return "measure";
-  case CONTROL_DECISION_DIRECT_GPIO: return "direct";
-  default: return "unknown";
+  case CONTROL_DECISION_DISABLE:
+    return "fault";
+  case CONTROL_DECISION_IDLE:
+    return "idle";
+  case CONTROL_DECISION_NO_SOURCE:
+    return "no-source";
+  case CONTROL_DECISION_MANUAL_SET_ALGO:
+    return "manual";
+  case CONTROL_DECISION_CAN_ALGO:
+    return "can";
+  case CONTROL_DECISION_UART_ALGO:
+    return "uart";
+  case CONTROL_DECISION_MEASURE:
+    return "measure";
+  case CONTROL_DECISION_DIRECT_GPIO:
+    return "direct";
+  default:
+    return "unknown";
   }
 }
 
@@ -317,6 +248,7 @@ void ScapIo_Resolve1kHz(void)
   };
   uint16_t energy_j = 0u;
   bool energy_valid = false;
+  uint32_t feedback_phase = SCAP_FEEDBACK_DOWN, energy_stamp = 0u;
   bool swen_request = false;
   bool energy_swen_allowed = false;
   const uint32_t now_ms = HAL_GetTick();
@@ -327,15 +259,15 @@ void ScapIo_Resolve1kHz(void)
   CommandInputs_ReadManualSnapshot(&manual_command);
   CommandInputs_ReadPushbuttonSnapshot(&pushbutton_command);
 
-  const bool can_fresh = CommandInputs_IsFresh(can_command.can_cmd_timestamp != 0u ? can_command.can_cmd_timestamp : 0u,
-                                                can_command.can_cmd_timestamp != 0u,
-                                                now_ms, SCAP_COMMAND_FRESH_TIMEOUT_MS);
-  const bool uart_power_fresh = CommandInputs_IsFresh(uart_command.power_w.timestamp_ms,
-                                                       uart_command.power_w.present,
-                                                       now_ms, SCAP_COMMAND_FRESH_TIMEOUT_MS);
-  const bool uart_energy_fresh = CommandInputs_IsFresh(uart_command.energy_j.timestamp_ms,
-                                                        uart_command.energy_j.present,
-                                                        now_ms, SCAP_COMMAND_FRESH_TIMEOUT_MS);
+  const bool can_fresh = CommandInputs_IsFresh(
+      can_command.can_cmd_timestamp != 0u ? can_command.can_cmd_timestamp : 0u,
+      can_command.can_cmd_timestamp != 0u, now_ms, SCAP_COMMAND_FRESH_TIMEOUT_MS);
+  const bool uart_power_fresh =
+      CommandInputs_IsFresh(uart_command.power_w.timestamp_ms, uart_command.power_w.present, now_ms,
+                            SCAP_COMMAND_FRESH_TIMEOUT_MS);
+  const bool uart_energy_fresh =
+      CommandInputs_IsFresh(uart_command.energy_j.timestamp_ms, uart_command.energy_j.present,
+                            now_ms, SCAP_COMMAND_FRESH_TIMEOUT_MS);
   const bool fault_latched = ScapIo_IsFaultLatched();
   const bool uvlo_lockout = ScapIo_IsUvloLockout();
   static uint16_t healthy_ms;
@@ -379,10 +311,12 @@ void ScapIo_Resolve1kHz(void)
       break;
     case CONTROL_MODE_MANUAL_SET:
       command.decision = CONTROL_DECISION_MANUAL_SET_ALGO;
-      command.p_set_w = manual_command.power_w.present ? (float)manual_command.power_w.value : SCAP_MANUAL_DEFAULT_POWER_W;
+      command.p_set_w = manual_command.power_w.present ? (float)manual_command.power_w.value
+                                                       : SCAP_MANUAL_DEFAULT_POWER_W;
       if (pushbutton_command.swen.present &&
           (!manual_command.swen.present ||
-           ((uint32_t)(pushbutton_command.swen.timestamp_ms - manual_command.swen.timestamp_ms) < 0x80000000u)))
+           ((uint32_t)(pushbutton_command.swen.timestamp_ms - manual_command.swen.timestamp_ms) <
+            0x80000000u)))
       {
         swen_request = pushbutton_command.swen.value;
       }
@@ -399,15 +333,22 @@ void ScapIo_Resolve1kHz(void)
         command.p_set_w = (float)uart_command.power_w.value;
         energy_j = uart_command.energy_j.value;
         energy_valid = true;
+        feedback_phase = SCAP_FEEDBACK_FRESH;
+        energy_stamp = uart_command.energy_j.timestamp_ms;
         swen_request = true;
       }
-      else if (can_fresh)
+      else if (CanProtocol_IsLinkHealthy(now_ms))
       {
+        const scap_packet_policy_t packet = ScapPowerPolicy_Packets(
+            true, can_command.can_cmd_timestamp != 0u, can_fresh, can_command.can_swen,
+            can_command.can_energy_disabled, (float)can_command.can_power);
         command.decision = CONTROL_DECISION_CAN_ALGO;
-        command.p_set_w = (float)can_command.can_power;
+        command.p_set_w = packet.budget_w;
         energy_j = can_command.can_energy;
-        energy_valid = !can_command.can_energy_disabled;
-        swen_request = can_command.can_swen;
+        energy_valid = packet.feedback;
+        feedback_phase = packet.phase;
+        energy_stamp = can_command.can_cmd_timestamp;
+        swen_request = packet.active;
       }
       else
       {
@@ -421,105 +362,76 @@ void ScapIo_Resolve1kHz(void)
                              (command.decision == CONTROL_DECISION_UART_ALGO);
   if (external_algo && swen_request)
   {
-    if (!energy_valid)
+    const float v_cap = g_latest.v_cap;
+    const float v_cap_max = CapacitorMonitor_GetVcapMaxV();
+    const float v_cap_low = SCAP_VCAP_LOW_RATIO * v_cap_max;
+    const float charge_resume_v = v_cap_max - SCAP_VCAP_HYSTERESIS_V;
+    const float discharge_resume_v = v_cap_low + SCAP_VCAP_HYSTERESIS_V;
+    const float p_chassis = g_latest.p_chassis;
+
+    // add hysteresis around cap UVLO/cap burst mode emulation
+    if (charge_vcap_lockout != 0u)
     {
-      /* CAN's disabled-energy sentinel removes the buffer-energy gate. */
-      BurstController_Reset();
-      energy_swen_allowed = true;
+      if (v_cap <= charge_resume_v)
+      {
+        charge_vcap_lockout = 0u;
+      }
+    }
+    else if (v_cap >= v_cap_max)
+    {
+      charge_vcap_lockout = 1u;
+    }
+
+    if (discharge_vcap_lockout != 0u)
+    {
+      if (v_cap >= discharge_resume_v)
+      {
+        discharge_vcap_lockout = 0u;
+      }
+    }
+    else if (v_cap <= v_cap_low)
+    {
+      discharge_vcap_lockout = 1u;
+    }
+
+    const bool transfer_allowed =
+        g_latest.dir ? charge_vcap_lockout == 0u : discharge_vcap_lockout == 0u;
+    const float delta = command.p_set_w - p_chassis;
+    const bool burst =
+        energy_valid && (s_power_policy.burst ? fabsf(delta) < SCAP_LP_BURST_EXIT_DELTA_W
+                                              : fabsf(delta) <= SCAP_LP_BURST_ENTER_DELTA_W);
+    const float vb = fmaxf(g_latest.v_bus, 0.1f);
+    const float wanted =
+        (command.p_set_w + ScapAdaptive_Preview((float)energy_j)) / vb - g_latest.i_load;
+    const float limit = fminf(I_CONV_CLAMP_ABS_A, g_latest.v_cap * I_CAP_CLAMP_ABS_A / vb);
+    const bool direction_allowed =
+        wanted > 0 ? charge_vcap_lockout == 0u : discharge_vcap_lockout == 0u;
+    const bool unlimited = (GPIO_SWEN_GPIO_Port->ODR & GPIO_SWEN_Pin) && fabsf(wanted) < limit &&
+                           fabsf(g_latest.i_conv) < limit - 0.1f;
+    const float trim = ScapAdaptive_Control(
+        now_ms, (uint32_t)command.decision, energy_stamp, feedback_phase, true, command.p_set_w,
+        (float)energy_j, !burst, transfer_allowed && direction_allowed, unlimited);
+    if (energy_valid)
+    {
+      const scap_power_policy_output_t power =
+          ScapPowerPolicy_Step(&s_power_policy, command.p_set_w, energy_j, p_chassis, g_latest.dir,
+                               charge_vcap_lockout == 0u, discharge_vcap_lockout == 0u,
+                               ScapAdaptive_Algorithm() != 0u, trim);
+      command.p_set_w = power.p_set_w;
+      energy_swen_allowed = power.swen_allowed;
     }
     else
     {
-      const float v_cap = g_latest.v_cap;
-      const float v_cap_max = CapacitorMonitor_GetVcapMaxV();
-      const float v_cap_low = SCAP_VCAP_LOW_RATIO * v_cap_max;
-      const float charge_resume_v = v_cap_max - SCAP_VCAP_HYSTERESIS_V;
-      const float discharge_resume_v = v_cap_low + SCAP_VCAP_HYSTERESIS_V;
-      const float p_chassis = g_latest.p_chassis;
-      const float power_delta_w = command.p_set_w - p_chassis;
-      const float abs_power_delta_w = power_delta_w < 0.0f ? -power_delta_w : power_delta_w;
-
-      //add hysteresis around cap UVLO/cap burst mode emulation
-      if (charge_vcap_lockout != 0u)
-      {
-        if (v_cap <= charge_resume_v)
-        {
-          charge_vcap_lockout = 0u;
-        }
-      }
-      else if (v_cap >= v_cap_max)
-      {
-        charge_vcap_lockout = 1u;
-      }
-
-      if (discharge_vcap_lockout != 0u)
-      {
-        if (v_cap >= discharge_resume_v)
-        {
-          discharge_vcap_lockout = 0u;
-        }
-      }
-      else if (v_cap <= v_cap_low)
-      {
-        discharge_vcap_lockout = 1u;
-      }
-
-      if (s_power_transfer_mode == POWER_TRANSFER_CONTINUOUS)
-      {
-        if (abs_power_delta_w <= SCAP_LP_BURST_ENTER_DELTA_W)
-        {
-          s_power_transfer_mode = POWER_TRANSFER_LP_BURST;
-        }
-      }
-      else if (abs_power_delta_w >= SCAP_LP_BURST_EXIT_DELTA_W)
-      {
-        s_power_transfer_mode = POWER_TRANSFER_CONTINUOUS;
-      }
-
-      if (s_power_transfer_mode == POWER_TRANSFER_LP_BURST)
-      {
-        const burst_state_t burst_state = BurstController_Step(energy_j);
-        if (burst_state == BURST_CHARGING)
-        {
-          command.p_set_w = p_chassis + SCAP_LP_BURST_POWER_W;
-          energy_swen_allowed = charge_vcap_lockout == 0u;
-        }
-        else if (burst_state == BURST_DISCHARGING)
-        {
-          command.p_set_w = p_chassis - SCAP_LP_BURST_POWER_W;
-          energy_swen_allowed = discharge_vcap_lockout == 0u;
-        }
-        else
-        {
-          /* Keep the commanded converter current neutral while burst-idle. */
-          command.p_set_w = p_chassis;
-          energy_swen_allowed = false;
-        }
-      }
-      else
-      {
-        /* Preserve the existing high-power continuous controller unchanged. */
-        const bool dir = g_latest.dir;
-        const bool can_charge = (charge_vcap_lockout == 0u) && dir;
-        const bool can_discharge = (discharge_vcap_lockout == 0u) && !dir;
-
-        energy_swen_allowed = can_charge || can_discharge;
-
-        if (can_charge)
-        {
-          if (energy_j > SCAP_ENERGY_CHARGE_J) command.p_set_w = command.p_set_w + SCAP_POWER_HYSTERESIS;
-          else command.p_set_w = command.p_set_w - 2*SCAP_POWER_HYSTERESIS;
-        }
-        else if (can_discharge)
-        {
-          if (energy_j < SCAP_ENERGY_DISCHARGE_J) command.p_set_w = command.p_set_w - SCAP_POWER_HYSTERESIS;
-          else command.p_set_w = command.p_set_w + 2*SCAP_POWER_HYSTERESIS;
-        }
-      }
+      ScapPowerPolicy_Reset(&s_power_policy);
+      command.p_set_w += feedback_phase == SCAP_FEEDBACK_HELD ? -5.0f : 0.0f;
+      energy_swen_allowed = transfer_allowed;
     }
   }
   else
   {
-    BurstController_Reset();
+    ScapPowerPolicy_Reset(&s_power_policy);
+    (void)ScapAdaptive_Control(now_ms, 0u, 0u, feedback_phase, false, command.p_set_w, 0.0f, false,
+                               false, false);
   }
 
   if (command.decision != s_last_decision)

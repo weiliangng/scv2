@@ -1,0 +1,5 @@
+results/
+__pycache__/
+scv2_sim/build_manifest.json
+scv2_sim/scv2_native.dll
+scv2_sim/native_source_hashes.json

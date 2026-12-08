@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scv2-simulator"
+version = "0.3.0"
+description = "Shared SCV2 controller and electrical simulator"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
+
+[tool.setuptools]
+package-dir = {"" = "simulation"}
+packages = ["scv2_sim"]
+
+[tool.setuptools.package-data]
+scv2_sim = ["*.json", "*.dll"]

@@ -1,0 +1,37 @@
+#ifndef SCAP_ADAPTIVE_H
+#define SCAP_ADAPTIVE_H
+
+#include <stdbool.h>
+#include <stdint.h>
+#include "scap_adaptive_core.h"
+
+typedef struct
+{
+  uint32_t algorithm, feedback, flags, map_version, checkpoint_generation;
+  float budget, pi_trim, pi_z;
+  float theta[4], coefficients[4];
+  uint32_t windows[2], accepted, rejected;
+  float sigma;
+} scap_adaptive_status_t;
+
+void ScapAdaptive_Init(void);
+void ScapAdaptive_DiagnosticObserver(uint32_t *minimum, uint32_t *mean, uint32_t *maximum);
+uint32_t ScapAdaptive_Algorithm(void);
+float ScapAdaptive_Preview(float energy);
+void ScapAdaptive_SetAlgorithm(uint32_t algorithm);
+/* Returns continuous-mode trim; only new energy frames can update PI/learning. */
+float ScapAdaptive_Control(uint32_t now_ms, uint32_t source, uint32_t energy_stamp, uint32_t phase,
+                           bool enabled, float budget, float energy, bool continuous,
+                           bool controllable, bool unlimited);
+void ScapAdaptive_AccumulateFromIsr(uint32_t cycles, float vb, float vc, float il,
+                                    float current_limit, bool adc_valid);
+/* Called inside the IO owner's existing atomic command publication. */
+void ScapAdaptive_CommitMap(void);
+void ScapAdaptive_ReadStatus(scap_adaptive_status_t *status);
+void ScapAdaptive_ReadEvidence(scap_adaptive_core_t *state);
+void ScapAdaptive_ServicePersistence(uint32_t now_ms);
+void ScapAdaptive_RequestSave(void);
+bool ScapAdaptive_SetMap(float gp, float bp, float gn, float bn);
+void ScapAdaptive_AdoptCalibration(void);
+
+#endif

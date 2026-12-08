@@ -62,10 +62,16 @@ _Min_Stack_Size = 0x400; /* required amount of stack */
 MEMORY
 {
 RAM (xrw)      : ORIGIN = 0x20000000, LENGTH = 32K
-/* Reserve the last 8KB of flash for EEPROM emulation (4 pages @ 2KB/page). */
-FLASH (rx)      : ORIGIN = 0x8000000, LENGTH = 128K - 8K
+/* Pages 58/59: crash journal; pages 60..63: EEPROM emulation. */
+FLASH (rx)      : ORIGIN = 0x8000000, LENGTH = 128K - 8K - 4K
+CRASH_LOG (rx)  : ORIGIN = 0x0801D000, LENGTH = 4K
 EEPROM_EMUL (rx) : ORIGIN = 0x0801E000, LENGTH = 8K
 }
+__crash_log_start = ORIGIN(CRASH_LOG);
+__crash_log_end = ORIGIN(CRASH_LOG) + LENGTH(CRASH_LOG);
+ASSERT(LENGTH(CRASH_LOG) == 4096, "Crash journal requires exactly two 2KB pages")
+ASSERT(ORIGIN(FLASH) + LENGTH(FLASH) == ORIGIN(CRASH_LOG), "Crash journal overlaps application")
+ASSERT(__crash_log_end == ORIGIN(EEPROM_EMUL), "Crash journal overlaps EEPROM")
 
 /* Define output sections */
 SECTIONS
@@ -76,6 +82,12 @@ SECTIONS
     . = ALIGN(4);
     KEEP(*(.isr_vector)) /* Startup code */
     . = ALIGN(4);
+  } >FLASH
+
+  .note.gnu.build-id :
+  {
+    __firmware_build_id = .;
+    KEEP(*(.note.gnu.build-id))
   } >FLASH
 
   /* The program code and other data goes into FLASH */
@@ -181,6 +193,13 @@ SECTIONS
     . = ALIGN(4);
     _ebss = .;         /* define a global symbol at bss end */
     __bss_end__ = _ebss;
+  } >RAM
+
+  .noinit (NOLOAD) :
+  {
+    . = ALIGN(4);
+    KEEP(*(.noinit))
+    . = ALIGN(4);
   } >RAM
 
   /* User_heap_stack section, used to check that there is enough RAM left */

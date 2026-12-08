@@ -16,7 +16,7 @@
 #define CAN_ENERGY_MAX_J COMMAND_ENERGY_MAX_J
 #define CAN_ENERGY_DISABLED_MAGIC_J 777u
 
-/* Diagnostic-only CAN bus activity monitor. */
+/* Link evidence: received frames or successfully ACKed transmissions. */
 #define CAN_BUS_ACTIVITY_POLL_MS 100u
 #define CAN_BUS_ACTIVITY_TIMEOUT_MS 200u
 
@@ -71,10 +71,15 @@ void CanProtocol_NoteBusActivity(uint32_t timestamp_ms);
 /* Poll and discard the bounded FIFO1 activity sample. Call from task context. */
 void CanProtocol_PollBusActivity(void);
 
-/* True when accepted CAN traffic has been observed within the activity timeout. */
+/* Recent accepted RX or completed/ACKed TX, and no controller bus-off.
+ * A silent cable cannot be distinguished from an electrically absent peer. */
 bool CanProtocol_IsBusActive(uint32_t now_ms);
 
 /* Take a coherent task-context snapshot of the ISR-written mailbox. */
 void CanProtocol_ReadCommandSnapshot(can_command_state_t *snapshot);
 
 #endif /* CAN_PROTOCOL_H */
+
+void CanProtocol_NoteAcknowledgedTx(uint32_t now_ms);
+void CanProtocol_NoteBusFailure(void);
+bool CanProtocol_IsLinkHealthy(uint32_t now_ms);

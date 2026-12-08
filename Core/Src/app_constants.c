@@ -150,7 +150,7 @@ void AppConstants_ResetToDefaults(void)
   AppConstants_RecalcDerived();
 }
 
-bool AppConstants_LoadFromNvm(void)
+static bool load_from_nvm(void)
 {
   uint32_t magic = 0, version = 0, seq_begin = 0, seq_end = 0;
 
@@ -263,7 +263,7 @@ void AppConstants_InitFromNvm(void)
   (void)AppConstants_LoadFromNvm();
 }
 
-bool AppConstants_SaveToNvm(void)
+static bool save_to_nvm(void)
 {
   uint32_t seq = 0;
 
@@ -325,4 +325,17 @@ bool AppConstants_SaveToNvm(void)
     return false;
 
   return true;
+}
+
+bool AppConstants_SaveToNvm(void)
+{
+  if (!NvmEeprom_TryBeginTransaction()) return false;
+  const bool result=save_to_nvm();
+  NvmEeprom_EndTransaction();return result;
+}
+
+bool AppConstants_LoadFromNvm(void)
+{
+  if (!NvmEeprom_TryBeginTransaction()) return false;
+  const bool result=load_from_nvm();NvmEeprom_EndTransaction();return result;
 }

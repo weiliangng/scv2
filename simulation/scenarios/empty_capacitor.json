@@ -1,0 +1,7 @@
+{
+  "profile": "low_energy_start",
+  "initial_vcap": 5.27,
+  "dropout_start": 0.5,
+  "dropout_end": 7.0,
+  "duration": 30.0
+}

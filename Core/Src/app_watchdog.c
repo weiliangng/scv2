@@ -1,4 +1,5 @@
 #include "app_watchdog.h"
+#include "app_diagnostics.h"
 
 #include <stdbool.h>
 
@@ -15,6 +16,7 @@
 volatile uint8_t g_app_watchdog_failed;
 
 static IWDG_HandleTypeDef *s_iwdg;
+static uint32_t s_stalled_sources;
 static volatile uint32_t s_task_heartbeat[APP_WATCHDOG_TASK_COUNT];
 static volatile uint8_t s_flash_checkpoint_allowed;
 static uint8_t s_initial_refresh_done;
@@ -26,6 +28,7 @@ static void AppWatchdog_Fail(void)
 
   /* BSRR is atomic and immediately forces the converter off. */
   GPIO_SWEN_GPIO_Port->BSRR = (uint32_t)GPIO_SWEN_Pin << 16u;
+  AppDiagnostics_RecordWatchdog(s_stalled_sources);
 }
 
 void AppWatchdog_Init(IWDG_HandleTypeDef *hiwdg)
@@ -118,11 +121,13 @@ void AppWatchdog_SupervisorRun(void const *argument)
     }
 
     bool healthy = (seen_mask == APP_WATCHDOG_ALL_SOURCES_MASK);
+    s_stalled_sources = 0u;
     for (uint32_t source = 0u; source < APP_WATCHDOG_SOURCE_COUNT; ++source)
     {
       if ((uint32_t)(now_ms - last_progress_ms[source]) >= APP_WATCHDOG_PROGRESS_TIMEOUT_MS)
       {
         healthy = false;
+        s_stalled_sources |= 1u << source;
       }
     }
 

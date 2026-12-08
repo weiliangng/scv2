@@ -18,8 +18,19 @@
 #include "capacitor_monitor.h"
 #include "shared_state.h"
 #include "scap_io_owner.h"
+#include "scap_adaptive.h"
+#include "telemetry_slow_adc_task.h"
 
 static volatile uint32_t s_can_tx_enqueue_failures;
+static slow_task_diagnostics_t s_diagnostics;
+void TelemetrySlowAdcTask_ReadDiagnostics(slow_task_diagnostics_t *out)
+{
+  const uint32_t p = __get_PRIMASK();
+  __disable_irq();
+  *out = s_diagnostics;
+  if (!p)
+    __enable_irq();
+}
 
 static inline uint16_t clamp_u16(int32_t v)
 {
@@ -47,8 +58,7 @@ static inline int16_t clamp_i16(int32_t v)
   return (int16_t)v;
 }
 
-static uint8_t make_status_code(const control_status_t *control_status,
-                                bool can_command_fresh)
+static uint8_t make_status_code(const control_status_t *control_status, bool can_command_fresh)
 {
   uint8_t status_code = 0u;
   if ((control_status->fault_bits & CONTROL_FAULT_VBUS_OVP) != 0u)
@@ -105,12 +115,29 @@ void TelemetrySlowAdcTask_Run(void const *argument)
   uint32_t last_tx_ms = HAL_GetTick() - period_ms;
   uint32_t last_can_bus_poll_ms = HAL_GetTick() - CAN_BUS_ACTIVITY_POLL_MS;
   uint32_t previous_wake_tick = osKernelSysTick();
+  uint32_t previous_start_cycles = 0u;
 
   for (;;)
   {
     const uint32_t now_ms = HAL_GetTick();
+    const uint32_t start_cycles = DWT->CYCCNT;
+    if (previous_start_cycles)
+    {
+      const uint32_t gap = start_cycles - previous_start_cycles;
+      if (gap > s_diagnostics.tick_gap_cycles_max)
+        s_diagnostics.tick_gap_cycles_max = gap;
+      if (gap > SystemCoreClock / 500u)
+        s_diagnostics.gaps_over_2ms++;
+    }
+    previous_start_cycles = start_cycles;
     CapacitorMonitor_Update1kHz(now_ms, g_latest.v_cap);
     ScapIo_Resolve1kHz();
+    const uint32_t work = DWT->CYCCNT - start_cycles;
+    if (work > s_diagnostics.control_cycles_max)
+      s_diagnostics.control_cycles_max = work;
+    s_diagnostics.iterations++;
+    s_diagnostics.control_cycles_total += work;
+    ScapAdaptive_ServicePersistence(now_ms);
     if ((uint32_t)(now_ms - last_can_bus_poll_ms) >= CAN_BUS_ACTIVITY_POLL_MS)
     {
       last_can_bus_poll_ms = now_ms;
@@ -135,7 +162,8 @@ void TelemetrySlowAdcTask_Run(void const *argument)
 
       const uint16_t p_load_100mW = clamp_u16((int32_t)((p_load * 10.0f) + 0.5f));
       const uint16_t v_cap_100mV = clamp_u16((int32_t)((v_cap * 10.0f) + 0.5f));
-      const int16_t i_out_100mA = clamp_i16((int32_t)((i_out * 10.0f) + ((i_out >= 0.0f) ? 0.5f : -0.5f)));
+      const int16_t i_out_100mA =
+          clamp_i16((int32_t)((i_out * 10.0f) + ((i_out >= 0.0f) ? 0.5f : -0.5f)));
       const uint8_t status_code = make_status_code(&control_status, can_command_fresh);
 
       uint8_t data[8];

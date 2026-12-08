@@ -30,6 +30,9 @@ extern float N_OFFSET;
 #define I_CONV_CLAMP_ABS_A (10.0f)
 #define I_CAP_CLAMP_ABS_A (15.0f)
 
+/* Slow-task stack includes room for the 144-byte adaptive solver frame. */
+#define SCAP_SLOW_TASK_STACK_WORDS (320u)
+
 /* Control-policy thresholds (compile-time only; not EEPROM calibration). */
 #define SCAP_VBUS_OVP_V                 (30.0f)
 #define SCAP_VCAP_OVP_V                 (30.0f)

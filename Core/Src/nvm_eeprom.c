@@ -37,3 +37,23 @@ bool NvmEeprom_WriteU32(uint16_t virt_addr, uint32_t value)
   return (status & EE_STATUSMASK_ERROR) == 0U;
 }
 
+static volatile bool s_transaction;
+bool NvmEeprom_TryBeginTransaction(void)
+{
+  const uint32_t p = __get_PRIMASK();
+  __disable_irq();
+  const bool ok = !s_transaction;
+  if (ok)
+    s_transaction = true;
+  if (!p)
+    __enable_irq();
+  return ok;
+}
+void NvmEeprom_EndTransaction(void)
+{
+  s_transaction = false;
+}
+bool NvmEeprom_IsBusy(void)
+{
+  return s_transaction;
+}
