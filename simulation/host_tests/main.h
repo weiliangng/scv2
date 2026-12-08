@@ -3,6 +3,8 @@
 #define __attribute__(x)
 #define __DMB() ((void)0)
 #define __DSB() ((void)0)
+extern uint32_t g_host_irq_disabled;
+#define __disable_irq() (g_host_irq_disabled = 1u)
 typedef struct { uint32_t BSRR, ODR; } host_gpio_t;
 typedef struct { uint32_t CFSR, HFSR; } host_scb_t;
 typedef struct { uint32_t KR; } host_iwdg_t;

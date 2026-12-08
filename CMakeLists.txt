@@ -47,6 +47,7 @@ set_source_files_properties(Core/Src/scap_adaptive_math.c Core/Src/scap_adaptive
 
 set_source_files_properties(Core/Src/scap_adaptive.c PROPERTIES COMPILE_OPTIONS "-O2;-fstack-usage")
 set_source_files_properties(Core/Src/app_diagnostics.c Core/Src/crash_journal.c Core/Src/crash_journal_flash.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
+set_source_files_properties(Core/Src/main.c Core/Src/scap_readonly_telemetry.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
 
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
@@ -64,6 +65,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/embedded_cli.c
     Core/Src/usb_cli.c
     Core/Src/telemetry_uart.c
+    Core/Src/scap_readonly_telemetry.c
     Core/Src/telemetry_slow_adc_task.c
     Core/Src/referee_uart.c
     Core/Src/scap_power_policy.c

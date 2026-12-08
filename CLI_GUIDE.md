@@ -1,5 +1,10 @@
 # SCV2 USB CLI setup and usage guide
 
+Read-only calibration monitoring is also available over the debug UART and Wi-Fi:
+T2 carries learned values and D1 carries identity/excitation diagnostics. See
+[READONLY_TELEMETRY.md](docs/READONLY_TELEMETRY.md). Detailed CLI diagnostics and
+calibration mutations remain USB-only.
+
 This guide explains how to connect to the SCV2 controller's command-line interface (CLI) from a Windows 10 or Windows 11 PC. It assumes that the current SCV2 firmware is already installed on the board. No programming experience is required.
 
 The CLI can display measurements and controller state, select a control source, and change power-stage or calibration settings. Some commands can enable or directly control power hardware, so read the safety section before using anything beyond `help`, `status`, and `telemetry`.
@@ -442,6 +447,24 @@ board. Committed records survive power cycles and normal application reflashes.
 `diag runtime` includes journal counts, build tag and boot-save status. Neither
 command writes flash. See [journal limits and hardware validation](docs/CRASH_JOURNAL.md).
 
+The task stack guard is enabled (FreeRTOS method 2). `diag runtime` reports its
+method and the control stack's 1,536-byte allocation. A guard failure safely
+stops switching, resets via IWDG and saves journal reason 4 after reset. For
+that reason, the CSV mask identifies the affected task (`0x08` is control);
+the latest task is decoded by `diag runtime`. See [guard scope and tests](docs/STACK_GUARD.md).
+
+`diag runtime` also reports the absolute 10 ms telemetry schedule, actual
+telemetry/controller priorities, elapsed work cycles and skipped periods.
+These diagnose load-related lateness without changing task priorities or
+interpreting the telemetry rate as CPU utilization. See [timing validation](docs/TELEMETRY_TIMING.md).
+
+The rollover repair adds NVM transaction/yield/failure counts and
+maximum transaction/program/erase cycles to `diag runtime`. Runtime flash
+maintenance holds SWEN off, yields between bounded steps, and aborts at a
+250 ms transaction limit. Journal reason 1 mask `0x08` means maintenance
+failed/overran (distinct from reason 4 mask `0x08`, control stack guard).
+See [rollover investigation and current validation status](docs/INCIDENT_2026-12-08_WATCHDOG.md).
+
 `diag adaptive` runs 64 isolated single-precision information-update, four-variable
 solve and inverse-map fixtures. It requires UVLO active and SWEN off, checks those
 conditions throughout, and yields between fixtures. It does not publish learned
@@ -456,7 +479,11 @@ See [on-board results](docs/ON_BOARD_DIAGNOSTICS.md).
 `learn status` reports the applied gain/offset map, A/B coefficients, feedback
 phase, flags, map version and EEPROM checkpoint generation. `learn mode
 legacy|pi|adaptive` requests a slow-owner mode change (adaptive is the default).
-`learn save` queues a learned checkpoint until a quiet SWEN-off window. It does
+`learn save` queues a learned checkpoint until measured load magnitude stays
+strictly below 10 W for at least 3 s and requested/actual SWEN are both off.
+Automatic saves use the same gate, including under UVLO. Excursions to ±10 W,
+invalid values or observation gaps over 5 ms restart the timer. With bus power
+present, fresh feedback and energy at least 25 J are also required. It does
 not force switching off. The dashboard Board calibration tab displays the same
 reported state and has a Save learned checkpoint button over USB.
 

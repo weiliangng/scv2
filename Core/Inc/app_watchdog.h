@@ -24,5 +24,7 @@ void AppWatchdog_RefreshBeforeScheduler(void);
 void AppWatchdog_Heartbeat(app_watchdog_task_t task);
 void AppWatchdog_SupervisorRun(void const *argument);
 void AppWatchdog_FlashCheckpoint(void);
+/* Diagnostic source bit 3: bounded NVM maintenance failed or overran. */
+void AppWatchdog_FlashFailed(void);
 
 #endif /* APP_WATCHDOG_H */

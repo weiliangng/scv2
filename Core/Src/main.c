@@ -35,11 +35,13 @@
 #include "shared_state.h"
 #include "telemetry_uart.h"
 #include "telemetry_slow_adc_task.h"
+#include "telemetry_task.h"
 #include "referee_uart.h"
 #include "nvm_eeprom.h"
 #include "stm32g4xx_ll_dac.h"
 #include "scap_io_owner.h"
 #include "scap_adaptive.h"
+#include "scap_readonly_telemetry.h"
 #include "app_watchdog.h"
 #include "app_diagnostics.h"
 
@@ -1233,17 +1235,46 @@ void StartUsbCDCTxTask(void const * argument)
 * @retval None
 */
 /* USER CODE END Header_StartTelemetryTask */
+static telemetry_task_diagnostics_t s_telemetry_diagnostics;
+/* Reused once per second. Keep the existing telemetry task stack bounded. */
+static char s_readonly_record[288];
+
+static uint16_t format_readonly_record(uint32_t now_ms)
+{
+  static scap_adaptive_evidence_t evidence; /* telemetry producer owns this scratch */
+  const uint32_t uid[3] = {HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2()};
+  ScapAdaptive_ReadEvidenceSummary(&evidence);
+  return (uint16_t)ScapReadonly_Format(s_readonly_record, sizeof(s_readonly_record),
+      &evidence, now_ms, AppDiagnostics_BuildTag(), uid, AppDiagnostics_ResetFlags());
+}
+
+void TelemetryTask_ReadDiagnostics(telemetry_task_diagnostics_t *out)
+{
+  const uint32_t primask = __get_PRIMASK();
+  __disable_irq();
+  *out = s_telemetry_diagnostics;
+  if (!primask)
+    __enable_irq();
+}
+
 void StartTelemetryTask(void const * argument)
 {
   /* USER CODE BEGIN StartTelemetryTask */
+  (void)argument;
   /* Infinite loop */
   static uint32_t hello_seq = 0U;
   static uint32_t last_adc_rate_ms = 0U;
   static uint32_t last_adc_seq_count = 0U;
   static uint32_t adc_seq_hz = 0U;
+  static uint32_t last_readonly_ms;
+  static bool readonly_sent;
   char msg[640];
+  uint32_t previous_wake_tick = osKernelSysTick();
+  const uint32_t period_ticks = pdMS_TO_TICKS(TELEMETRY_TASK_PERIOD_MS);
+  _Static_assert(pdMS_TO_TICKS(TELEMETRY_TASK_PERIOD_MS) > 0u, "Telemetry needs a nonzero tick period");
   for(;;)
   {
+    const uint32_t work_start_cycles = DWT->CYCCNT;
     const uint32_t now_ms = HAL_GetTick();
     if (last_adc_rate_ms == 0U)
     {
@@ -1432,14 +1463,39 @@ void StartTelemetryTask(void const * argument)
         msg[sizeof(msg) - 1U] = '\0';
         msg_len = sizeof(msg) - 1U;
       }
-      (void)TelemetryUart_TryWrite((const uint8_t *)msg, (uint16_t)msg_len);
+      uint16_t extra_len = 0u;
+      if (!readonly_sent || (uint32_t)(now_ms - last_readonly_ms) >= 1000u)
+      {
+        extra_len = format_readonly_record(now_ms);
+        last_readonly_ms = now_ms;
+        readonly_sent = true;
+      }
+      (void)TelemetryUart_TryWritePair((const uint8_t *)msg, (uint16_t)msg_len,
+                                      (const uint8_t *)s_readonly_record, extra_len);
       if (g_usb_telemetry_enabled)
       {
         (void)dbg_try_write((const uint8_t *)msg, (uint16_t)msg_len);
+        if (extra_len)
+          (void)dbg_try_write((const uint8_t *)s_readonly_record, extra_len);
       }
     }
     AppWatchdog_Heartbeat(APP_WATCHDOG_TASK_TELEMETRY);
-    osDelay(10);
+    const uint32_t work_cycles = DWT->CYCCNT - work_start_cycles;
+    s_telemetry_diagnostics.work_cycles_last = work_cycles;
+    if (work_cycles > s_telemetry_diagnostics.work_cycles_max)
+      s_telemetry_diagnostics.work_cycles_max = work_cycles;
+    s_telemetry_diagnostics.iterations++;
+    /* Stay on the 10 ms grid without raising priority. Skip deadlines already
+     * passed, so vTaskDelayUntil cannot replay a backlog in a tight loop.
+     * Unsigned subtraction also handles the 32-bit RTOS tick wrap. */
+    const uint32_t elapsed_ticks = osKernelSysTick() - previous_wake_tick;
+    if (elapsed_ticks >= period_ticks)
+    {
+      const uint32_t skipped = elapsed_ticks / period_ticks;
+      previous_wake_tick += skipped * period_ticks;
+      s_telemetry_diagnostics.skipped_periods += skipped;
+    }
+    (void)osDelayUntil(&previous_wake_tick, TELEMETRY_TASK_PERIOD_MS);
   }
   /* USER CODE END StartTelemetryTask */
 }

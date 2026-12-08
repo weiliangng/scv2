@@ -14,6 +14,18 @@ typedef struct
   float sigma;
 } scap_adaptive_status_t;
 
+/* Bounded read-only evidence snapshot, not a copy of the 312-byte fitting core.
+ * Raw moments are copied atomically; square roots/formatting happen unlocked. */
+typedef struct
+{
+  float excitation[2][3];
+  uint32_t windows[2], accepted, rejected;
+  float gain_excitation, min_on_s, max_sigma_a;
+  uint32_t window_ms;
+  float sigma, residual, weight;
+  uint32_t rejection;
+} scap_adaptive_evidence_t;
+
 void ScapAdaptive_Init(void);
 void ScapAdaptive_DiagnosticObserver(uint32_t *minimum, uint32_t *mean, uint32_t *maximum);
 uint32_t ScapAdaptive_Algorithm(void);
@@ -28,6 +40,7 @@ void ScapAdaptive_AccumulateFromIsr(uint32_t cycles, float vb, float vc, float i
 /* Called inside the IO owner's existing atomic command publication. */
 void ScapAdaptive_CommitMap(void);
 void ScapAdaptive_ReadStatus(scap_adaptive_status_t *status);
+void ScapAdaptive_ReadEvidenceSummary(scap_adaptive_evidence_t *summary);
 void ScapAdaptive_ReadEvidence(scap_adaptive_core_t *state);
 void ScapAdaptive_ServicePersistence(uint32_t now_ms);
 void ScapAdaptive_RequestSave(void);

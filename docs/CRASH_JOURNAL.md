@@ -1,5 +1,11 @@
 # Automatic flash crash journal
 
+Latest firmware also enables the [task stack guard](STACK_GUARD.md), records
+boundary failures as reason 4 with a task mask, and increases control-stack RAM
+by 256 bytes. That page contains the latest build/resource figures and the
+deliberate third journal test entry; the figures and first two tests below
+describe the preceding journal-only image.
+
 The STM32 captures watchdog/Cortex-exception evidence in retained SRAM, then
 automatically saves it to a dedicated flash journal on the next reset. A PC,
 dashboard connection and manual recovery are not required for saving.

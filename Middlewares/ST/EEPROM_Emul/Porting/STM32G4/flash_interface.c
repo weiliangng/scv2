@@ -21,6 +21,7 @@
 #include "eeprom_emul.h"
 #include "flash_interface.h"
 #include "app_watchdog.h"
+#include "nvm_eeprom.h"
 
 /** @addtogroup EEPROM_Emulation
   * @{
@@ -51,7 +52,11 @@ static uint32_t GetBankNumber(uint32_t Address);
   */
 HAL_StatusTypeDef FI_WriteDoubleWord(uint32_t Address, uint64_t Data)
 {
-  return HAL_FLASH_Program(FLASH_TYPEPROGRAM_DOUBLEWORD, Address, Data); 
+  if (!NvmEeprom_FlashProgress()) return HAL_ERROR;
+  const uint32_t start = DWT->CYCCNT;
+  const HAL_StatusTypeDef result = HAL_FLASH_Program(FLASH_TYPEPROGRAM_DOUBLEWORD, Address, Data);
+  NvmEeprom_RecordFlashOperation(false, DWT->CYCCNT - start);
+  return result;
 }
 
 /**
@@ -81,11 +86,17 @@ EE_Status FI_PageErase(uint32_t Page, uint16_t NbPages)
   for (uint16_t page_offset = 0U; page_offset < NbPages; page_offset++)
   {
     s_eraseinit.Page = Page + page_offset;
+    if (!NvmEeprom_FlashProgress()) return EE_ERASE_ERROR;
+    /* Transfer/copy time may have used most of the current watchdog period.
+     * Refresh BEFORE an erase as well as afterward, under the bounded owner. */
+    AppWatchdog_FlashCheckpoint();
+    const uint32_t start = DWT->CYCCNT;
     if (HAL_FLASHEx_Erase(&s_eraseinit, &page_error) != HAL_OK)
     {
       status = EE_ERASE_ERROR;
       break;
     }
+    NvmEeprom_RecordFlashOperation(true, DWT->CYCCNT - start);
     AppWatchdog_FlashCheckpoint();
   }
   return status;

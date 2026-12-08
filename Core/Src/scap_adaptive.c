@@ -3,10 +3,12 @@
 #include "scap_adaptive_checkpoint.h"
 #include "scap_power_policy.h"
 #include "scap_io_owner.h"
+#include "scap_persistence_policy.h"
 #include "app_constants.h"
 #include "nvm_eeprom.h"
 #include "shared_state.h"
 #include "main.h"
+#include "cmsis_os.h"
 
 #include <math.h>
 #include <string.h>
@@ -41,6 +43,7 @@ static bool s_restored, s_dirty, s_pending, s_save_failed, s_pi_active, s_burst;
 static volatile bool s_save_requested;
 static float s_energy;
 static scap_adaptive_status_t s_status;
+static scap_save_quiet_t s_save_quiet;
 
 static uint32_t lock(void)
 {
@@ -70,6 +73,7 @@ static bool make_map(void)
 
 void ScapAdaptive_Init(void)
 {
+  memset(&s_save_quiet, 0, sizeof(s_save_quiet));
   s_collect = false;
   s_seed[0] = A_INP;
   s_seed[1] = B_INP;
@@ -352,6 +356,24 @@ void ScapAdaptive_ReadEvidence(scap_adaptive_core_t *state)
   unlock(p);
 }
 
+void ScapAdaptive_ReadEvidenceSummary(scap_adaptive_evidence_t *out)
+{
+  const uint32_t p = lock();
+  memcpy(out->excitation, s_core.excitation, sizeof(out->excitation));
+  memcpy(out->windows, s_core.windows, sizeof(out->windows));
+  out->accepted = s_core.accepted;
+  out->rejected = s_core.rejected;
+  out->gain_excitation = s_core.gain_excitation;
+  out->min_on_s = s_core.min_on_s;
+  out->max_sigma_a = s_core.max_sigma_a;
+  out->window_ms = s_core.window_ms;
+  out->sigma = s_core.last_sigma;
+  out->residual = s_core.last_residual;
+  out->weight = s_core.last_weight;
+  out->rejection = s_core.rejection;
+  unlock(p);
+}
+
 void ScapAdaptive_RequestSave(void) { s_save_requested = true; }
 
 bool ScapAdaptive_SetMap(float gp, float bp, float gn, float bn)
@@ -383,6 +405,9 @@ void ScapAdaptive_AdoptCalibration(void)
 
 void ScapAdaptive_ServicePersistence(uint32_t now_ms)
 {
+  /* Update even while there is nothing to save. Use the same 1 kHz RTOS clock
+   * as this owner, independent of the HAL timer's clock rounding. */
+  const bool quiet = ScapPersistence_Quiet(&s_save_quiet, osKernelSysTick(), g_latest.p_chassis);
   bool moved = false;
   for (unsigned i = 0; i < 4; ++i)
     moved = moved || fabsf(s_core.theta[i] - s_saved_theta[i]) > ((i & 1u) ? 0.02f : 0.002f);
@@ -392,12 +417,14 @@ void ScapAdaptive_ServicePersistence(uint32_t now_ms)
                           (elapsed >= 5000u && moved) || elapsed >= 60000u);
   if (!s_save_requested && !automatic)
     return;
+  if (!quiet)
+    return;
   control_fast_command_t command;
   ScapIo_ReadFastCommand(&command);
   if (command.swen_output_request || (GPIO_SWEN_GPIO_Port->ODR & GPIO_SWEN_Pin))
     return;
   if (!ScapIo_IsUvloLockout() &&
-      !(fabsf(g_latest.p_chassis) < 50.0f && s_phase == SCAP_FEEDBACK_FRESH && s_energy >= 25.0f))
+      !(s_phase == SCAP_FEEDBACK_FRESH && s_energy >= 25.0f))
     return;
   if (!NvmEeprom_TryBeginTransaction())
     return;

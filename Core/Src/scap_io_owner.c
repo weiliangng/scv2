@@ -10,6 +10,7 @@
 #include "capacitor_monitor.h"
 #include "command_inputs.h"
 #include "shared_state.h"
+#include "nvm_eeprom.h"
 
 static control_fast_command_t s_fast_commands[2];
 static volatile uint8_t s_fast_command_index;
@@ -472,6 +473,13 @@ void ScapIo_Resolve1kHz(void)
     command.swen_output_request = SwenMinOnOff1kHz(swen_policy_request, swen_output_on, now_ms);
   }
 
+  if (NvmEeprom_IsBusy())
+  {
+    /* Also hold outputs off when CLI-owned persistence yields to this task.
+     * Adaptive persistence owns this task and retains its existing off command. */
+    command.decision = CONTROL_DECISION_MEASURE;
+    command.swen_output_request = false;
+  }
   g_latest.p_set = command.p_set_w;
   publish_fast_command(&command);
 

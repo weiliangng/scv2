@@ -6,6 +6,7 @@
 #include "cmsis_os.h"
 #include "main.h"
 #include "shared_state.h"
+#include "nvm_eeprom.h"
 
 #define APP_WATCHDOG_SUPERVISOR_PERIOD_MS 10u
 #define APP_WATCHDOG_PROGRESS_TIMEOUT_MS  30u
@@ -70,13 +71,19 @@ void AppWatchdog_Heartbeat(app_watchdog_task_t task)
 void AppWatchdog_FlashCheckpoint(void)
 {
   if ((s_iwdg != NULL) && (s_flash_checkpoint_allowed != 0u) &&
-      (g_app_watchdog_failed == 0u))
+      (g_app_watchdog_failed == 0u) && NvmEeprom_FlashRefreshAllowed())
   {
     if (HAL_IWDG_Refresh(s_iwdg) != HAL_OK)
     {
       AppWatchdog_Fail();
     }
   }
+}
+
+void AppWatchdog_FlashFailed(void)
+{
+  s_stalled_sources = 1u << APP_WATCHDOG_SOURCE_COUNT;
+  AppWatchdog_Fail();
 }
 
 void AppWatchdog_SupervisorRun(void const *argument)

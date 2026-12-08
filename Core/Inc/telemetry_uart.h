@@ -30,6 +30,11 @@ void TelemetryUart_Init(UART_HandleTypeDef *huart);
  */
 bool TelemetryUart_TryWrite(const uint8_t *data, uint16_t len);
 
+/* Send T2 and an optional low-rate D1 in one DMA transfer. A second immediate
+ * TryWrite would otherwise fail while the first record is still transmitting. */
+bool TelemetryUart_TryWritePair(const uint8_t *data, uint16_t len,
+                               const uint8_t *extra, uint16_t extra_len);
+
 /* Copy USART telemetry counters into caller-provided storage. */
 void TelemetryUart_GetStats(TelemetryUartStats *stats);
 

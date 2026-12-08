@@ -190,6 +190,39 @@ void AppDiagnostics_RecordWatchdog(uint32_t sources)
   record_fault(&r);
 }
 
+void AppDiagnostics_RecordStackOverflow(uint32_t task_mask)
+{
+  const app_fault_record_t r = {.reason = 4u,
+                                .stalled_sources = task_mask,
+                                .tick_ms = HAL_GetTick(),
+                                .adc_sequence = g_adc_seq_count,
+                                .clock_hz = SystemCoreClock};
+  record_fault(&r);
+}
+
+const char *AppDiagnostics_StackTaskName(uint32_t task_mask)
+{
+  switch (task_mask)
+  {
+  case 1u:
+    return "default/watchdog";
+  case 2u:
+    return "USB TX";
+  case 4u:
+    return "telemetry";
+  case 8u:
+    return "control";
+  case 16u:
+    return "CLI";
+  case 32u:
+    return "UART RX";
+  case 64u:
+    return "idle";
+  default:
+    return "unknown";
+  }
+}
+
 /* Invoked from exception handlers. Preserve the original PC before the existing
  * watchdog/reset handling takes over; never attempt to resume faulting code. */
 void AppDiagnostics_FaultFromStack(const uint32_t *stack)

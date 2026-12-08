@@ -117,6 +117,45 @@ class CrashJournalTests(unittest.TestCase):
         cls.lib.AppDiagnostics_RecordWatchdog.argtypes = [ct.c_uint32]
         cls.lib.AppDiagnostics_ReadPreviousFault.argtypes = [ct.POINTER(Fault)]
         cls.lib.AppDiagnostics_ReadPreviousFault.restype = ct.c_uint32
+        cls.lib.HostGuard_Probe.argtypes = [ct.c_uint32, ct.c_int]
+        cls.lib.HostGuard_Probe.restype = ct.c_uint32
+        cls.lib.AppDiagnostics_StackTaskName.argtypes = [ct.c_uint32]
+        cls.lib.AppDiagnostics_StackTaskName.restype = ct.c_char_p
+
+    def test_stack_guard_leaves_intact_task_boundaries_running(self):
+        flash = self.boot_fixture()
+        for task in range(8):
+            self.assertEqual(self.lib.HostGuard_Probe(task, -1), 0)
+        self.assertEqual(flash.writes, 0)
+        self.assertEqual(flash.scan().valid, 0)
+
+    def test_real_freertos_macro_and_hook_detect_each_word_and_identify_each_task(self):
+        names = [b'default/watchdog', b'USB TX', b'telemetry', b'control', b'CLI', b'UART RX', b'idle']
+        for task in range(1, 8):
+            for word in range(4):
+                with self.subTest(task=task, word=word):
+                    flash = self.boot_fixture()
+                    self.assertEqual(self.lib.HostGuard_Probe(task, word), 1)
+                    self.assertEqual(flash.writes, 0)  # no flash from hook/context switch
+                    fault = Fault()
+                    self.assertTrue(self.lib.AppDiagnostics_ReadPreviousFault(ct.byref(fault)))
+                    self.assertEqual((fault.reason, fault.stalled_sources), (4, 1 << (task-1)))
+                    self.assertEqual(self.lib.AppDiagnostics_StackTaskName(fault.stalled_sources), names[task-1])
+                    self.lib.HostJournal_Reset(1, 0)
+                    self.assertEqual(flash.entries(), [1])
+                    self.lib.HostJournal_Reset(0, 1)
+                    self.assertTrue(self.lib.AppDiagnostics_ReadPreviousFault(ct.byref(fault)))
+                    self.assertEqual((fault.reason, fault.stalled_sources), (4, 1 << (task-1)))
+
+    def test_stack_guard_unknown_task_and_unreadable_name_are_safe(self):
+        flash = self.boot_fixture()
+        self.assertEqual(self.lib.HostGuard_Probe(0, 0), 1)
+        fault = Fault()
+        self.assertTrue(self.lib.AppDiagnostics_ReadPreviousFault(ct.byref(fault)))
+        self.assertEqual((fault.reason, fault.stalled_sources), (4, 0))
+        self.assertEqual(self.lib.AppDiagnostics_StackTaskName(0), b'unknown')
+        self.lib.HostJournal_Reset(1, 0)
+        self.assertEqual(flash.entries(), [1])
 
     def boot_fixture(self):
         flash = Flash(self.lib)

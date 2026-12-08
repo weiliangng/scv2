@@ -183,6 +183,11 @@ void TelemetrySlowAdcTask_Run(void const *argument)
     }
 
     AppWatchdog_Heartbeat(APP_WATCHDOG_TASK_CONTROL);
+    /* Maintenance can pause this owner with SWEN off. Do not replay hundreds
+     * of expired 1 ms slots at AboveNormal priority and starve supervision. */
+    const uint32_t wake_now = osKernelSysTick();
+    if ((uint32_t)(wake_now - previous_wake_tick) >= 1u)
+      previous_wake_tick = wake_now;
     (void)osDelayUntil(&previous_wake_tick, 1u);
   }
 }

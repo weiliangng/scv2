@@ -61,10 +61,15 @@ and counters. A commit marker is written last. An interrupted newest record
 leaves the other valid record available. A base-calibration mismatch rejects
 the checkpoint. PI integral and partial observation windows restart on boot.
 
-Saving waits for both requested and actual SWEN off, plus UVLO or a quiet,
-fresh-feedback low-load condition. Auto-save starts after six accepted
+Every learned checkpoint save requires the measured 2 ms moving-average load
+magnitude to remain strictly below 10 W continuously for at least 3 s, including
+under UVLO and for explicit `learn save` requests. A sample at or above +10 W or
+at or below -10 W, a nonfinite value, or a slow-task observation gap longer than
+5 ms restarts qualification. The timer uses the 1 kHz RTOS clock.
+Saving also waits for both requested and actual SWEN off, plus either UVLO or
+fresh feedback with reported energy at least 25 J. Auto-save starts after six accepted
 observations; material map changes can checkpoint after 5 s and other accumulated
-evidence after 60 s, with a final eligible UVLO save. Flash-error retries are
+evidence after 60 s, with a final eligible UVLO save after low-load qualification. Flash-error retries are
 rate limited. Explicit `learn save` also queues until a safe window. This avoids
 flash operations while switching, but means the latest unsaved RAM changes can
 be lost on an instantaneous power cut. The last committed map survives.

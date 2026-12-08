@@ -1,6 +1,7 @@
 #include "usb_cli.h"
 #include "app_diagnostics.h"
 #include "crash_journal_flash.h"
+#include "nvm_eeprom.h"
 
 #include "FreeRTOS.h"
 #include "cmsis_os.h"
@@ -21,6 +22,7 @@
 #include "scap_adaptive_core.h"
 #include "scap_adaptive.h"
 #include "telemetry_slow_adc_task.h"
+#include "telemetry_task.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -1075,7 +1077,7 @@ static void usbcli_cmd_learn(int argc, char **argv)
 {
   if (argc<2) { usbcli_puts("usage: learn status|save|set <gp> <bp> <gn> <bn>|mode legacy|pi|adaptive\r\n");return; }
   if (usbcli_streq(argv[1],"save"))
-  { ScapAdaptive_RequestSave();usbcli_puts("queued: checkpoint waits for a quiet SWEN-off window\r\n");return; }
+  { ScapAdaptive_RequestSave();usbcli_puts("queued: checkpoint waits for |load| < 10 W for 3 s and a SWEN-off window\r\n");return; }
   if (usbcli_streq(argv[1],"mode") && argc==3)
   {
     uint32_t algorithm;
@@ -1143,6 +1145,9 @@ static void usbcli_diag_runtime(void)
   static const char *names[]={"default","usb_tx","telemetry","control","cli","uart_rx"};
   const osThreadId handles[]={defaultTaskHandle,usbCDCTxTaskHandle,telemetryTaskHandle,slowAdcTaskHandle,cliTaskHandle,uartParsingTaskHandle};
   usbcli_printf("Diagnostic build: %s %s\r\n",__DATE__,__TIME__);
+  usbcli_printf("Stack guard method=%u; control stack=%lu bytes\r\n",
+    (unsigned)configCHECK_FOR_STACK_OVERFLOW,
+    (unsigned long)(SCAP_SLOW_TASK_STACK_WORDS*sizeof(StackType_t)));
   crash_journal_summary_t journal;
   CrashJournal_Scan(&g_crash_journal_io, &journal);
   usbcli_printf("Image tag=0x%08lX; crash journal valid/invalid/empty=%lu/%lu/%lu latest=%lu boot-save=%lu attempts=%lu\r\n",
@@ -1156,6 +1161,18 @@ static void usbcli_diag_runtime(void)
     usbcli_printf("  Stack unused minimum %s: %lu bytes\r\n",names[i],
       (unsigned long)(uxTaskGetStackHighWaterMark((TaskHandle_t)handles[i])*sizeof(StackType_t)));
   slow_task_diagnostics_t d;TelemetrySlowAdcTask_ReadDiagnostics(&d);
+  nvm_eeprom_diagnostics_t nvm;NvmEeprom_ReadDiagnostics(&nvm);
+  usbcli_printf("  NVM transactions/yields/failures=%lu/%lu/%lu; max transaction/program/erase cycles=%lu/%lu/%lu\r\n",
+    (unsigned long)nvm.transactions,(unsigned long)nvm.yields,(unsigned long)nvm.failures,
+    (unsigned long)nvm.max_transaction_cycles,(unsigned long)nvm.max_program_cycles,
+    (unsigned long)nvm.max_erase_cycles);
+  telemetry_task_diagnostics_t telemetry;TelemetryTask_ReadDiagnostics(&telemetry);
+  usbcli_printf("  Telemetry period=%lu ms priority/control=%lu/%lu; work last/max cycles=%lu/%lu; skipped=%lu iterations=%lu\r\n",
+    (unsigned long)TELEMETRY_TASK_PERIOD_MS,
+    (unsigned long)uxTaskPriorityGet((TaskHandle_t)telemetryTaskHandle),
+    (unsigned long)uxTaskPriorityGet((TaskHandle_t)slowAdcTaskHandle),
+    (unsigned long)telemetry.work_cycles_last,(unsigned long)telemetry.work_cycles_max,
+    (unsigned long)telemetry.skipped_periods,(unsigned long)telemetry.iterations);
   usbcli_printf("  ADC ISR last/max cycles: %lu/%lu\r\n",(unsigned long)g_dma1_ch1_irq_cycles_last,(unsigned long)g_dma1_ch1_irq_cycles_max);
   usbcli_printf("  Control work max/tick-gap max cycles; gaps over2ms: %lu/%lu/%lu\r\n",
     (unsigned long)d.control_cycles_max,(unsigned long)d.tick_gap_cycles_max,(unsigned long)d.gaps_over_2ms);
@@ -1172,10 +1189,15 @@ static void usbcli_diag_runtime(void)
     ScapAdaptiveCore_Validate(&core)?1u:0u,(unsigned long)core.rejection,(unsigned long)core.accepted,(unsigned long)core.rejected);
   app_fault_record_t fault;
   if (AppDiagnostics_ReadPreviousFault(&fault))
+  {
     usbcli_printf("  Previous fault reason=%lu stalled-mask=0x%lX tick=%lu adc=%lu pc=0x%08lX lr=0x%08lX cfsr=0x%08lX hfsr=0x%08lX\r\n",
       (unsigned long)fault.reason,(unsigned long)fault.stalled_sources,(unsigned long)fault.tick_ms,
       (unsigned long)fault.adc_sequence,(unsigned long)fault.pc,(unsigned long)fault.lr,
       (unsigned long)fault.cfsr,(unsigned long)fault.hfsr);
+    if (fault.reason == 4u)
+      usbcli_printf("  Stack overflow task: %s (task-mask=0x%lX)\r\n",
+        AppDiagnostics_StackTaskName(fault.stalled_sources),(unsigned long)fault.stalled_sources);
+  }
   else usbcli_puts("  Previous fault: no valid retained record\r\n");
 }
 
