@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "bundle_id": "bringup-2026-12-09",
+  "target": "stm32",
+  "status": "bus-off bench tested; robot load qualification pending",
+  "provenance": "Exact prebuilt tested bytes; matching source subsequently committed. Not rebuilt by CI.",
+  "firmware": {
+    "build_id": "f6bbf92d1d1bc24ff60263a01807db0766d61d29",
+    "d1_build_tag": "2DF9BBF6",
+    "image": "SCV2_Firmware.bin",
+    "address": 134217728,
+    "commit": "0b3b4b415db48fe5e43d2e58b810af198e401313",
+    "dirty": false,
+    "source_sha256": "57e38ff32e78d1fac2e76bcc3d079c3ef5593930810bdb05cc8742baae48d9a7"
+  },
+  "profile": "stm32g431xb.json",
+  "artifacts": {
+    "SCV2_Firmware.bin": {
+      "bytes": 103860,
+      "sha256": "5f6151730a6424e8929de0c51535929a6c1619e5623490888d02502114615f5b"
+    },
+    "SCV2_Firmware.elf": {
+      "bytes": 185084,
+      "sha256": "5dc467acec0b5e4bc76d47b60eaacfb4ca06a60b8f8d258873b89251d548bfef"
+    },
+    "SCV2_Firmware.hex": {
+      "bytes": 292215,
+      "sha256": "398d0703333d96f8876839b68e43fe0c5220bd40adc8caf38889264c83658031"
+    }
+  },
+  "telemetry": {
+    "t1_values": 69,
+    "t2_values": 93,
+    "d1_values": 21,
+    "d1_period_ms": 1000,
+    "wireless_envelope": "W1",
+    "requires_dashboard": "D1-aware dashboard build"
+  },
+  "validation": {
+    "dc_bus": "off",
+    "wired_and_wireless_telemetry": "pass",
+    "stm32_tests": 88,
+    "dashboard_tests": 71,
+    "direct_wifi_15s": {
+      "t2": 1495,
+      "d1": 15,
+      "sequence_gaps": 0,
+      "parse_errors": 0
+    },
+    "dashboard_wifi_11s": {
+      "rate_hz": 100.0012,
+      "sequence_gaps": 0
+    },
+    "esp_rx_priority": 2,
+    "esp_rx_stack_free_bytes": 1148,
+    "not_qualified": [
+      "powered robot load",
+      "EMI/radio range",
+      "calibration accuracy on robot"
+    ]
+  }
+}

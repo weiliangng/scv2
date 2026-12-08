@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "target": "STM32G431xB",
+  "flash_bytes": 131072,
+  "page_bytes": 2048,
+  "application": {"address": 134217728, "maximum_bytes": 118784},
+  "preserve": [
+    {"name": "crash_journal", "first_page": 58, "pages": 2},
+    {"name": "calibration_eeprom", "first_page": 60, "pages": 4}
+  ],
+  "option_bytes": {"nSWBOOT0": 0, "nBOOT0": 1, "nBOOT1": 1},
+  "option_policy": "Apply only listed differences; leave all other option bytes unchanged",
+  "mass_erase": false,
+  "requires_dc_bus_off": true,
+  "post_program_check": "Expected D1 build tag and UID, fresh T2, UVLO and SWEN off"
+}
