@@ -15,6 +15,21 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
+    <meta name="color-scheme" content="light dark" />
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('starlight-theme');
+          const meta = document.querySelector('meta[name="color-scheme"]');
+          if (saved === 'dark' || saved === 'light') {
+            document.documentElement.dataset.theme = saved;
+            if (meta) meta.content = saved;
+          } else if (matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.dataset.theme = 'dark';
+          }
+        } catch {}
+      })();
+    </script>
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
     <title>{title}</title>
@@ -26,21 +41,57 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         <span class="brand-mark" aria-hidden="true">S2</span>
         <span><strong>SCV2</strong><small>Supercapacitor controller</small></span>
       </a>
-      <nav aria-label="Main navigation">
-        <a href="#how-it-works">How it works</a>
-        <a href="#features">Features</a>
-        <a href={`${base}/docs/introduction/`}>Documentation</a>
-        <a class="nav-cta" href={`${base}/docs/installation/`}>Get started</a>
-      </nav>
+      <div class="header-right">
+        <nav aria-label="Main navigation">
+          <a href="#how-it-works">How it works</a>
+          <a href="#ecosystem">Repositories</a>
+          <a href="#features">Specs</a>
+          <a href={`${base}/docs/introduction/`}>Docs</a>
+          <a class="nav-cta" href={`${base}/docs/installation/`}>Get started</a>
+        </nav>
+        <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Toggle color theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
+          </svg>
+          <span class="sr-only">Switch color theme</span>
+        </button>
+      </div>
     </header>
     <main id="main-content"><slot /></main>
     <footer class="site-footer">
       <a class="brand" href={`${base}/`}>
         <span class="brand-mark" aria-hidden="true">S2</span>
-        <span><strong>SCV2</strong><small>Power when it matters.</small></span>
+        <span><strong>SCV2</strong><small>STM32G431 supercapacitor controller</small></span>
       </a>
-      <p>Open hardware for ambitious robots.</p>
-      <a href="https://github.com/weiliangng/scv2">View source on GitHub ↗</a>
+      <p>Firmware, desktop dashboard, and wireless bridge.</p>
+      <a href="https://github.com/weiliangng/scv2">GitHub ↗</a>
     </footer>
+    <script>
+      const btn = document.getElementById('theme-toggle');
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      const sysDark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+      const applyTheme = (mode: string | null) => {
+        const resolved = mode === 'dark' || mode === 'light' ? mode : (sysDark() ? 'dark' : 'light');
+        document.documentElement.dataset.theme = resolved;
+        if (meta) meta.setAttribute('content', mode === 'dark' || mode === 'light' ? mode : 'light dark');
+      };
+      btn?.addEventListener('click', () => {
+        const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+        const next = current === 'dark' ? 'light' : 'dark';
+        const matchesSystem = (next === 'dark') === sysDark();
+        try {
+          if (matchesSystem) localStorage.removeItem('starlight-theme');
+          else localStorage.setItem('starlight-theme', next);
+        } catch {}
+        applyTheme(matchesSystem ? null : next);
+      });
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'starlight-theme') applyTheme(e.newValue);
+      });
+    </script>
   </body>
 </html>

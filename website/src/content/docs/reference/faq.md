@@ -1,40 +1,34 @@
 ---
 title: Frequently asked questions
-description: Answers to common SCV2 installation, interface, and diagnostic questions.
+description: Direct answers on SCV2 hardware, interfaces, firmware flashing, and telemetry.
 sidebar:
   order: 1
 ---
 
-## Why is switch enable off after a command was accepted?
+## Why is `SWEN` off after an `ok` command?
 
-Check faults, undervoltage lockout, stale inputs, capacitor-voltage lockout, power direction, and switching timers. An `ok` response confirms command acceptance only; it does not override protection or prove that the physical output changed.
+`ok` means firmware parsed the command. Faults, UVLO, stale inputs, capacitor-voltage lockout, direction rules, or minimum switching timers hold the physical `SWEN` pin low. Run `status` to see the blocking condition.
 
-Use `status` and inspect the physical `Switch enable output (SWEN) pin` line.
+## Can `SCV2-Dashboard` and a serial terminal share one COM port?
 
-## Can the dashboard and CLI share one USB port?
-
-Not as separate applications. Only one program can normally own a COM port. Close or disconnect the dashboard before opening PuTTY or another terminal.
-
-The separate dashboard application provides an integrated CLI transaction for
-this use case; see its
-[setup and operation guide](https://github.com/weiliangng/scv2-dashboard/blob/main/docs/SETUP.md).
-
-## Where is the connector pinout?
-
-It is not yet published in this repository. Use the released schematic and connector document before wiring the controller.
+No. Windows allows one owner per COM port. Disconnect the dashboard before opening PuTTY or another terminal.
 
 ## Does USB baud rate affect transfer speed?
 
-No. The CLI uses USB CDC, so the terminal's baud selection does not change physical USB transfer speed. Use 115200 as the project convention. The separate USART1 telemetry output physically operates at 921600 baud.
+No. USB CDC ignores the terminal baud setting; `115200` is the host convention. `USART1` (`PA9`) physically operates at `921600` baud, 8-N-1.
 
-## Why does external mode report no source?
+## Why does `external` mode report no source?
 
-External mode requires a fresh referee UART or CAN command. It prefers fresh referee UART, then fresh CAN, and enters no-source state if neither source is fresh.
+`external` mode requires a fresh referee UART (`USART3`) or CAN command. It selects fresh referee UART first, then fresh CAN, and enters no-source state when both expire.
 
-## Can hot-plugging be used as the normal power switch?
+## Why does ESP32 Wi-Fi TCP show `ESP: ... Hz` without absolute latency?
 
-No. The hardware is designed to tolerate hot-plug events, but they are not recommended operating procedures. Use the approved fuse, isolation, and shutdown arrangement.
+`ESP-Serial-Bridge` timestamps each `USART1` line with 64-bit ESP monotonic microseconds (`capture_us`). Without clock synchronization between the ESP32 and PC, absolute delivery age is unknown; the dashboard uses `capture_us` for sample spacing and `T1.seq` for end-to-end continuity.
 
-## Does SCV2 need calibration after every installation?
+## Does flashing firmware erase calibration?
 
-Normal installation does not require individual board calibration after the board has received its initial approved flashing, soldering, and calibration process.
+No, when programmed with the `bringup-2026-12-09` profile (`mass_erase: false`, preserving STM32 flash pages `58–63`). Never run a full-chip mass erase on a calibrated board.
+
+## Can hot-plugging be used as the power switch?
+
+No. The hardware tolerates hot-plug events, but normal operation requires a rated fuse and dedicated hardware disconnect.

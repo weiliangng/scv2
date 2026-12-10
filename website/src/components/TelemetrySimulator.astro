@@ -1,0 +1,259 @@
+<section class="sim-section" id="telemetry-sim">
+  <div class="section-heading">
+    <p class="section-kicker">Interactive telemetry</p>
+    <h2>Live HUD and 30 s oscilloscope sweep.</h2>
+    <p>Select a chassis load profile to inspect how SCV2 regulates referee buffer energy, capacitor voltage, and bidirectional power.</p>
+  </div>
+
+  <div class="sim-shell">
+    <div class="sim-toolbar" role="toolbar" aria-label="Telemetry scenario controls">
+      <div class="sim-scenarios">
+        <button type="button" class="sim-btn active" data-scenario="charge" aria-pressed="true">Charge (Idle)</button>
+        <button type="button" class="sim-btn" data-scenario="burst" aria-pressed="false">Assist (Sprint burst)</button>
+        <button type="button" class="sim-btn" data-scenario="climb" aria-pressed="false">Climb (Sustained)</button>
+      </div>
+      <div class="sim-meta">
+        <span id="sim-readout-summary">V_Cap 24.8 V · P_Limit 80 W · P_Cap +72 W</span>
+        <button type="button" class="sim-btn sim-play" id="sim-toggle" aria-pressed="true">Pause</button>
+      </div>
+    </div>
+
+    <div class="sim-hud">
+      <div class="hud-meter">
+        <div class="hud-label">
+          <span>Capacitor energy</span>
+          <strong id="sim-energy-pct">68% · 1,230 J</strong>
+        </div>
+        <div class="hud-track">
+          <div class="hud-fill" id="sim-energy-fill" style="width: 68%"></div>
+          <div class="hud-overlay" id="sim-power-overlay" style="left: 68%; width: 10%"></div>
+        </div>
+      </div>
+
+      <div class="hud-meter">
+        <div class="hud-label">
+          <span>Output current (−15 A to +15 A)</span>
+          <strong id="sim-iout-val">+3.1 A</strong>
+        </div>
+        <div class="hud-track hud-bipolar">
+          <span class="hud-zero" aria-hidden="true"></span>
+          <div class="hud-current-bar" id="sim-iout-bar" style="left: 50%; width: 10%"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sim-plots">
+      <div class="plot-card">
+        <header><span>Energy Buffer (Virtual)</span><small>0–60 J</small></header>
+        <canvas id="plot-buffer" width="520" height="160" aria-label="Virtual energy buffer plot"></canvas>
+      </div>
+      <div class="plot-card">
+        <header><span>V_Cap</span><small>0–30 V</small></header>
+        <canvas id="plot-vcap" width="520" height="160" aria-label="Capacitor voltage plot"></canvas>
+      </div>
+      <div class="plot-card">
+        <header><span>P_Chassis &amp; P_Limit</span><small>−50–400 W</small></header>
+        <canvas id="plot-pchassis" width="520" height="160" aria-label="Chassis power and limit plot"></canvas>
+      </div>
+      <div class="plot-card">
+        <header><span>P_Cap &amp; P_Req</span><small>−260–260 W</small></header>
+        <canvas id="plot-pcap" width="520" height="160" aria-label="Capacitor and requested power plot"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  type ScenarioKey = 'charge' | 'burst' | 'climb';
+
+  interface Sample {
+    t: number;
+    buf: number;
+    vcap: number;
+    pChassis: number;
+    pLimit: number;
+    pCap: number;
+    pReq: number;
+  }
+
+  const N = 150; // 30 s @ 5 Hz display steps
+  let scenario: ScenarioKey = 'charge';
+  let running = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let tick = 0;
+  let vcap = 22.0;
+  let buf = 38.0;
+  const history: Sample[] = [];
+
+  const scenarios: Record<ScenarioKey, (phase: number) => { pChassis: number; pLimit: number }> = {
+    charge: (p) => ({ pChassis: 10 + 4 * Math.sin(p * 0.4), pLimit: 80 }),
+    burst: (p) => {
+      const spike = Math.sin(p * 0.65) > 0.35 ? 210 : 35;
+      return { pChassis: spike + 12 * Math.sin(p * 2.1), pLimit: 80 };
+    },
+    climb: (p) => ({ pChassis: 145 + 18 * Math.sin(p * 0.5), pLimit: 80 }),
+  };
+
+  function stepModel(): Sample {
+    tick += 1;
+    const { pChassis, pLimit } = scenarios[scenario](tick * 0.2);
+    const pTarget = pLimit - pChassis; // + charges cap, - discharges cap
+    let pCap = Math.max(-240, Math.min(240, pTarget));
+    if (vcap >= 26.3 && pCap > 0) pCap = 0;
+    if (vcap <= 8.0 && pCap < 0) pCap = 0;
+
+    // 5.5 F effective bank approximation (dE = P * dt, dt = 0.2 s)
+    const ePrev = 0.5 * 5.5 * vcap * vcap;
+    const eNext = Math.max(0.5 * 5.5 * 64, Math.min(0.5 * 5.5 * 26.5 * 26.5, ePrev + pCap * 0.2));
+    vcap = Math.sqrt((2 * eNext) / 5.5);
+
+    const pBusNet = pChassis + pCap;
+    buf = Math.max(0, Math.min(60, buf + (pLimit - pBusNet) * 0.2));
+
+    return {
+      t: (tick % N) * 0.2,
+      buf,
+      vcap,
+      pChassis,
+      pLimit,
+      pCap,
+      pReq: pTarget,
+    };
+  }
+
+  for (let i = 0; i < 90; i++) history.push(stepModel());
+
+  function drawPlot(
+    canvas: HTMLCanvasElement | null,
+    minY: number,
+    maxY: number,
+    series: { get: (s: Sample) => number; color: string }[],
+  ) {
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    for (let g = 1; g < 4; g++) {
+      const y = (h * g) / 4;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    for (const s of series) {
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      history.forEach((pt, idx) => {
+        const x = (idx / (N - 1)) * w;
+        const norm = (s.get(pt) - minY) / (maxY - minY);
+        const y = h - Math.max(0, Math.min(1, norm)) * (h - 12) - 6;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+  }
+
+  function render() {
+    const latest = history[history.length - 1];
+    if (!latest) return;
+
+    const pct = Math.max(0, Math.min(100, Math.round(((latest.vcap * latest.vcap - 25) / (26.5 * 26.5 - 25)) * 100)));
+    const joules = Math.round(0.5 * 5.5 * (latest.vcap * latest.vcap - 25));
+    const iOut = latest.pCap / Math.max(5, latest.vcap);
+
+    const pctEl = document.getElementById('sim-energy-pct');
+    const fillEl = document.getElementById('sim-energy-fill');
+    const ovEl = document.getElementById('sim-power-overlay');
+    const iValEl = document.getElementById('sim-iout-val');
+    const iBarEl = document.getElementById('sim-iout-bar');
+    const sumEl = document.getElementById('sim-readout-summary');
+
+    if (pctEl) pctEl.textContent = `${pct}% · ${Math.max(0, joules)} J`;
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    if (ovEl) {
+      const span = Math.min(20, Math.abs(latest.pCap) / 14);
+      if (latest.pCap >= 0) {
+        ovEl.style.left = `${Math.min(100 - span, pct)}%`;
+        ovEl.style.width = `${span}%`;
+        ovEl.style.background = '#38d399';
+      } else {
+        ovEl.style.left = `${Math.max(0, pct - span)}%`;
+        ovEl.style.width = `${span}%`;
+        ovEl.style.background = '#ff7043';
+      }
+    }
+    if (iValEl) iValEl.textContent = `${iOut >= 0 ? '+' : ''}${iOut.toFixed(1)} A`;
+    if (iBarEl) {
+      const mag = Math.min(50, (Math.abs(iOut) / 15) * 50);
+      iBarEl.style.left = iOut >= 0 ? '50%' : `${50 - mag}%`;
+      iBarEl.style.width = `${mag}%`;
+      iBarEl.style.background = iOut >= 0 ? '#38d399' : '#ff7043';
+    }
+    if (sumEl) {
+      const sign = latest.pCap >= 0 ? '+' : '';
+      sumEl.textContent = `V_Cap ${latest.vcap.toFixed(1)} V · P_Limit ${latest.pLimit} W · P_Cap ${sign}${Math.round(latest.pCap)} W`;
+    }
+
+    drawPlot(document.getElementById('plot-buffer') as HTMLCanvasElement, 0, 65, [
+      { get: (d) => d.buf, color: '#b794f4' },
+    ]);
+    drawPlot(document.getElementById('plot-vcap') as HTMLCanvasElement, 0, 30, [
+      { get: (d) => d.vcap, color: '#60a5fa' },
+    ]);
+    drawPlot(document.getElementById('plot-pchassis') as HTMLCanvasElement, -50, 400, [
+      { get: (d) => d.pLimit, color: '#60a5fa' },
+      { get: (d) => d.pChassis, color: '#ff7043' },
+    ]);
+    drawPlot(document.getElementById('plot-pcap') as HTMLCanvasElement, -260, 260, [
+      { get: (d) => d.pReq, color: '#fbbf24' },
+      { get: (d) => d.pCap, color: '#d8ff4f' },
+    ]);
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.sim-scenarios .sim-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.scenario as ScenarioKey | undefined;
+      if (!next) return;
+      scenario = next;
+      document.querySelectorAll<HTMLButtonElement>('.sim-scenarios .sim-btn').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      if (!running) {
+        for (let i = 0; i < 15; i++) {
+          history.push(stepModel());
+          if (history.length > N) history.shift();
+        }
+        render();
+      }
+    });
+  });
+
+  const toggleBtn = document.getElementById('sim-toggle');
+  if (toggleBtn) {
+    toggleBtn.textContent = running ? 'Pause' : 'Resume';
+    toggleBtn.setAttribute('aria-pressed', String(running));
+    toggleBtn.addEventListener('click', () => {
+      running = !running;
+      toggleBtn.textContent = running ? 'Pause' : 'Resume';
+      toggleBtn.setAttribute('aria-pressed', String(running));
+    });
+  }
+
+  render();
+  setInterval(() => {
+    if (!running) return;
+    history.push(stepModel());
+    if (history.length > N) history.shift();
+    render();
+  }, 200);
+</script>

@@ -1,17 +1,21 @@
 ---
 import DocumentationCta from '../components/DocumentationCta.astro';
+import Ecosystem from '../components/Ecosystem.astro';
 import EnergyExplainer from '../components/EnergyExplainer.astro';
 import FeatureGrid from '../components/FeatureGrid.astro';
 import Hero from '../components/Hero.astro';
+import TelemetrySimulator from '../components/TelemetrySimulator.astro';
 import MarketingLayout from '../layouts/MarketingLayout.astro';
 ---
 
 <MarketingLayout
-  title="SCV2 — Power when it matters"
-  description="SCV2 is a bidirectional supercapacitor controller for power-limited robot chassis."
+  title="SCV2 — Bidirectional Supercapacitor Controller"
+  description="SCV2 stores surplus chassis power in a supercapacitor bank and returns it under peak load. Documentation for scv2, scv2-dashboard, and ESP-Serial-Bridge."
 >
   <Hero />
   <EnergyExplainer />
+  <TelemetrySimulator />
+  <Ecosystem />
   <FeatureGrid />
   <DocumentationCta />
 </MarketingLayout>

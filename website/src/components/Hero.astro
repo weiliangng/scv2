@@ -4,16 +4,16 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 <section class="hero">
   <div class="hero-copy">
-    <p class="eyebrow"><span></span> Bidirectional energy control for robot chassis</p>
+    <p class="eyebrow"><span></span> Bidirectional supercapacitor controller</p>
     <h1>More power<br /><em>when it matters.</em></h1>
-    <p class="hero-lede">SCV2 stores unused chassis power and returns it through hard acceleration, ramps, and transient loads—without asking your control team to become power-electronics specialists.</p>
+    <p class="hero-lede">SCV2 stores surplus chassis power in a supercapacitor bank and returns it during acceleration, ramps, and peak loads.</p>
     <div class="hero-actions">
       <a class="button button-primary" href={`${base}/docs/installation/`}>Start integrating <span aria-hidden="true">→</span></a>
-      <a class="button button-secondary" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
+      <a class="button button-secondary" href={`${base}/docs/architecture/`}>System architecture <span aria-hidden="true">↗</span></a>
     </div>
     <ul class="hero-stats" aria-label="Key performance specifications">
       <li><strong>97%</strong><span>peak efficiency</span></li>
-      <li><strong>150 μs</strong><span>typical settling</span></li>
+      <li><strong>150 μs</strong><span>load-step settling</span></li>
       <li><strong>±240 W</strong><span>power control</span></li>
     </ul>
   </div>

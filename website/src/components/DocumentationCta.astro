@@ -1,10 +1,10 @@
 ---
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const links = [
-  ['01', 'Install the hardware', 'Mounting, wiring, safety, and commissioning.', '/docs/installation/'],
-  ['02', 'Technical specifications', 'Electrical limits, response, efficiency, and protection.', '/docs/specifications/'],
-  ['03', 'Integrate the API', 'CAN, referee UART, telemetry UART, and USB CLI.', '/api/overview/'],
-  ['04', 'Debug in the field', 'Dashboard workflows, diagnostics, and common faults.', '/operations/debugging/'],
+  ['01', 'System architecture', 'Repositories, firmware bundles, and data flow.', '/docs/architecture/'],
+  ['02', 'Install the hardware', 'Mounting, wiring, safety, and first power-up.', '/docs/installation/'],
+  ['03', 'Integrate the API', 'CAN 0x077, referee UART, USART1, and USB CLI.', '/api/overview/'],
+  ['04', 'Debug & test', 'Dashboard Setup, Test Lab, calibration, and faults.', '/operations/debugging/'],
 ];
 ---
 
@@ -14,6 +14,7 @@ const links = [
       <p><span>S2</span> SCV2 Docs</p>
       <small>START HERE</small>
       <a class="active" href={`${base}/docs/introduction/`}>Introduction</a>
+      <a href={`${base}/docs/architecture/`}>Architecture</a>
       <a href={`${base}/docs/installation/`}>Installation</a>
       <small>HARDWARE</small>
       <a href={`${base}/docs/specifications/`}>Specifications</a>
@@ -22,12 +23,13 @@ const links = [
       <a href={`${base}/api/overview/`}>Interfaces</a>
       <a href={`${base}/api/can-telemetry/`}>CAN telemetry</a>
       <a href={`${base}/api/usb-cli/`}>USB CLI</a>
+      <a href={`${base}/api/telemetry/`}>Transports</a>
     </aside>
     <div class="docs-preview">
       <p class="breadcrumb">Docs <span>/</span> Introduction</p>
       <h2>Build with SCV2</h2>
-      <p class="docs-lede">A structured reference for installing the hardware, integrating robot control, and diagnosing the converter.</p>
-      <div class="docs-note"><strong>New integration?</strong> Start with the installation checklist, then choose the interface your robot will use.</div>
+      <p class="docs-lede">Reference documentation for the STM32 controller, ESP32 wireless bridge, and desktop dashboard.</p>
+      <div class="docs-note"><strong>New integration?</strong> Review the system architecture, complete the installation checklist, then select your control interface.</div>
       <div class="docs-links">
         {links.map(([number, title, description, href]) => (
           <a href={`${base}${href}`}>

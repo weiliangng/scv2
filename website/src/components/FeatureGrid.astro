@@ -4,43 +4,43 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 <section class="features-section" id="features">
   <div class="section-heading feature-heading">
-    <p class="section-kicker">Competition-ready power electronics</p>
-    <h2>High performance.<br />Low integration friction.</h2>
-    <p>Fast regulation, practical control interfaces, and layered protection designed around real robots—not ideal benches.</p>
+    <p class="section-kicker">Hardware and control</p>
+    <h2>Fast regulation.<br />Layered protection.</h2>
+    <p>Designed for competition robot buses, inductive transients, and pit diagnostics.</p>
   </div>
 
   <div class="feature-grid">
     <article class="feature-card feature-primary">
       <span class="feature-icon" aria-hidden="true">↗</span>
       <p class="feature-label">Transient response</p>
-      <h3>Responds before the chassis feels the dip.</h3>
-      <p>Typical 150 μs load-step settling keeps assistance controlled through sudden demand changes.</p>
+      <h3>Sub-millisecond load-step settling.</h3>
+      <p>150 μs typical settling keeps bus voltage stable through sudden motor demand steps.</p>
       <strong class="big-number">150 <small>μs typical</small></strong>
     </article>
     <article class="feature-card">
       <span class="feature-icon" aria-hidden="true">⇄</span>
       <p class="feature-label">Bidirectional control</p>
       <h3>One converter.<br />Both directions.</h3>
-      <p>Constant input-power regulation and CC/CV charging move energy wherever it is needed.</p>
+      <p>Constant input-power regulation and CC/CV charging across −240 W to +240 W in 1 W steps.</p>
     </article>
     <article class="feature-card">
       <span class="feature-icon" aria-hidden="true">⌁</span>
       <p class="feature-label">Open interfaces</p>
-      <h3>CAN, UART, USB and live telemetry.</h3>
-      <p>Integrate with the robot, diagnose in the pit, and inspect live state through the dashboard.</p>
+      <h3>CAN, UART, USB, and Wi-Fi TCP.</h3>
+      <p>Control via Classic CAN or referee UART; stream T1/T2/D1 over USB, USART1, or the ESP32 bridge.</p>
     </article>
     <article class="feature-card feature-wide">
       <div>
         <span class="feature-icon" aria-hidden="true">◇</span>
         <p class="feature-label">Protection</p>
-        <h3>Prepared for imperfect moments.</h3>
+        <h3>Hardware and firmware interlocks.</h3>
       </div>
       <ul>
         <li>Short-circuit current limiting</li>
-        <li>Overvoltage shutdown on both ports</li>
-        <li>Input undervoltage lockout</li>
-        <li>Capacitor degradation detection</li>
-        <li>No unintended backfeeding</li>
+        <li>Overvoltage shutdown on IN and OUT ports</li>
+        <li>Input undervoltage lockout (UVLO)</li>
+        <li>Capacitor degradation detection and foldback</li>
+        <li>Reverse-flow bus clamp at 26.2 V</li>
       </ul>
     </article>
   </div>

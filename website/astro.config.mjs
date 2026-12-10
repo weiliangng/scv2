@@ -22,6 +22,7 @@ export default defineConfig({
           label: 'Start here',
           items: [
             { label: 'Introduction', slug: 'docs/introduction' },
+            { label: 'System architecture', slug: 'docs/architecture' },
             { label: 'Installation', slug: 'docs/installation' },
           ],
         },
@@ -33,7 +34,7 @@ export default defineConfig({
           ],
         },
         {
-          label: 'API reference',
+          label: 'API & telemetry',
           items: [
             { label: 'Interfaces overview', slug: 'api/overview' },
             { label: 'CAN telemetry', slug: 'api/can-telemetry' },

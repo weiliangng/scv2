@@ -1,0 +1,65 @@
+---
+const repos = [
+  {
+    tag: 'STM32G431xB',
+    name: 'scv2',
+    summary: 'Controller firmware, hardware specs, host simulation, and provisioning.',
+    items: [
+      'CAN 0x077 @ 500 Hz + USART3 referee',
+      'USART1 921600 T1 / T2 / D1 + USB CLI',
+      'simulation/ host parity & NVM tests',
+      'releases/bringup-2026-12-09/ binaries',
+    ],
+    href: 'https://github.com/weiliangng/scv2',
+    linkLabel: 'View scv2 repository ↗',
+  },
+  {
+    tag: 'Windows x64 / Python 3.14',
+    name: 'scv2-dashboard',
+    summary: 'Desktop PyQt6/PyQtGraph client for setup, live telemetry, and calibration.',
+    items: [
+      'Setup tab: verified firmware flashing',
+      'HUD & 30 s oscilloscope Graphs (≤15 Hz)',
+      'Test Lab: 60 s / 210 s validation & replay',
+      'Board calibration: save, load, reset',
+    ],
+    href: 'https://github.com/weiliangng/scv2-dashboard',
+    linkLabel: 'View scv2-dashboard ↗',
+  },
+  {
+    tag: 'ESP32 (2.2.0-readonly-rc2)',
+    name: 'ESP-Serial-Bridge',
+    summary: 'Read-only Wi-Fi telemetry bridge from USART1 PA9 to the dashboard.',
+    items: [
+      'GPIO16 RX @ 921600 8-N-1 from PA9',
+      'W1 100 ms TCP batches on 192.168.4.1:8881',
+      'GET /status JSON diagnostics (250 ms)',
+      'Legacy raw UDP listener on port 14551',
+    ],
+    href: 'https://github.com/weiliangng/ESP-Serial-Bridge',
+    linkLabel: 'View ESP-Serial-Bridge ↗',
+  },
+];
+---
+
+<section class="ecosystem-section" id="ecosystem">
+  <div class="section-heading">
+    <p class="section-kicker">System architecture</p>
+    <h2>Three repositories.<br />One integrated stack.</h2>
+    <p>SCV2 splits embedded control, wireless forwarding, and desktop tooling across three repositories pinned by shared protocol and release manifests.</p>
+  </div>
+
+  <div class="repo-grid">
+    {repos.map((repo) => (
+      <article class="repo-card">
+        <span class="repo-tag">{repo.tag}</span>
+        <h3>{repo.name}</h3>
+        <p>{repo.summary}</p>
+        <ul>
+          {repo.items.map((item) => <li>{item}</li>)}
+        </ul>
+        <a href={repo.href}>{repo.linkLabel}</a>
+      </article>
+    ))}
+  </div>
+</section>

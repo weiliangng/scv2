@@ -1,0 +1,103 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root {
+  color-scheme: light dark;
+  --mono: 'DM Mono', 'SFMono-Regular', Consolas, monospace;
+  --sans: Manrope, Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Light palette (default) */
+  --paper: #f7f5ef;
+  --cream: #eeeade;
+  --surface: #ffffff;
+  --surface-alt: #f4f2eb;
+  --ink: #17201d;
+  --muted: #4b5651;
+  --line: #d4d1c7;
+  --line-strong: #b4b0a3;
+  --acid: #d8ff4f;
+  --teal: #123d38;
+  --teal-light: #195951;
+  --teal-soft: #dcece6;
+  --orange: #c9471f;
+  --orange-bg: #fff3ec;
+  --orange-ink: #7d2c14;
+  --console-bg: #17201d;
+  --console-ink: #f7f5ef;
+  --console-muted: #aeb9b5;
+  --shadow-ink: #17201d;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #121916;
+  --cream: #18211d;
+  --surface: #1e2924;
+  --surface-alt: #161f1b;
+  --ink: #f4f2ec;
+  --muted: #a6b2ad;
+  --line: #2e3a35;
+  --line-strong: #495952;
+  --acid: #d8ff4f;
+  --teal: #123d38;
+  --teal-light: #d8ff4f;
+  --teal-soft: #163631;
+  --orange: #ff8a65;
+  --orange-bg: #2e1d18;
+  --orange-ink: #ffb39c;
+  --console-bg: #0d1310;
+  --console-ink: #f4f2ec;
+  --console-muted: #9aa7a2;
+  --shadow-ink: #d8ff4f;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='dark']) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='light']) {
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --paper: #121916;
+    --cream: #18211d;
+    --surface: #1e2924;
+    --surface-alt: #161f1b;
+    --ink: #f4f2ec;
+    --muted: #a6b2ad;
+    --line: #2e3a35;
+    --line-strong: #495952;
+    --acid: #d8ff4f;
+    --teal: #123d38;
+    --teal-light: #d8ff4f;
+    --teal-soft: #163631;
+    --orange: #ff8a65;
+    --orange-bg: #2e1d18;
+    --orange-ink: #ffb39c;
+    --console-bg: #0d1310;
+    --console-ink: #f4f2ec;
+    --console-muted: #9aa7a2;
+    --shadow-ink: #d8ff4f;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --paper: Canvas;
+    --cream: Canvas;
+    --surface: Canvas;
+    --surface-alt: Canvas;
+    --ink: CanvasText;
+    --muted: GrayText;
+    --line: ButtonBorder;
+    --line-strong: CanvasText;
+    --acid: Highlight;
+    --teal: Highlight;
+    --teal-light: LinkText;
+    --teal-soft: Canvas;
+    --orange: Highlight;
+    --orange-bg: Canvas;
+    --orange-ink: CanvasText;
+  }
+}

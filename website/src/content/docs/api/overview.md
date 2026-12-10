@@ -1,47 +1,39 @@
 ---
 title: Interfaces overview
-description: Choose and configure the referee UART, CAN, telemetry UART, and USB interfaces.
+description: Referee UART, Classic CAN, telemetry UART, and USB CDC interfaces on SCV2.
 sidebar:
   order: 1
 ---
 
-SCV2 separates robot control, fast telemetry, and bench diagnostics across four interfaces.
+SCV2 separates robot control, telemetry streaming, and bench diagnostics across four hardware interfaces.
 
-## Connections
+## Interface matrix
 
-| Interface | Configuration | Direction | Primary use |
+| Interface | Configuration | Direction | Function |
 |---|---|---|---|
-| Referee UART | USART3, 115200, 8-N-1 | Receive | Referee power limit and buffer energy |
-| CAN | Classic CAN, 1 Mbit/s | Bidirectional | Robot commands and fast telemetry |
-| Telemetry UART | USART1 TX on PA9, 921600, 8-N-1 | Transmit | `T1` CSV record approximately every 10 ms |
-| USB | CDC virtual COM port | Bidirectional | Interactive CLI and optional `T1` telemetry mirror |
+| **Referee UART** | `USART3`, 115200 8-N-1 | Receive | Referee power limit and buffer energy |
+| **CAN** | Classic CAN, 1 Mbit/s | Bidirectional | Robot commands and 500 Hz `0x077` telemetry |
+| **Telemetry UART** | `USART1` TX on `PA9` (`U13` pin 4), 921600 8-N-1 | Transmit | Always-on `T1` (69 fields), `T2` (93 fields), `D1` (21 fields) |
+| **USB CDC** | Virtual COM port | Bidirectional | Interactive CLI and optional `T1`/`T2`/`D1` mirror |
 
-## External control-source selection
+## External control-source priority
 
-External mode resolves the active command source in this order:
+In `external` mode, SCV2 selects the active command source in strict order:
 
-1. A fresh referee UART command
-2. A fresh CAN command
+1. Fresh referee UART command
+2. Fresh CAN command
 3. No-source state when neither input is fresh
 
-Command acceptance does not override protection. Faults, undervoltage lockout, capacitor-voltage lockout, direction rules, and switching timers may keep the power stage disabled.
+Protection interlocks (faults, UVLO, capacitor-voltage lockout, direction rules, and minimum switching timers) override command acceptance and hold `SWEN` low.
 
-## Choose an interface
+## Interface selection
 
-### Robot integration
+- **Robot control**: Use **CAN** for robot commands and 500 Hz `0x077` telemetry. Use **referee UART** (`USART3`) to ingest referee power and buffer energy directly.
+- **Continuous telemetry**: Use **USART1 (`PA9`)** at 921600 baud (3.3 V logic) to feed a direct UART adapter or `ESP-Serial-Bridge` (`GPIO16`).
+- **Bench & pit CLI**: Use **USB CDC** for `status`, `ctrl`, `cal`, and `SCV2-Dashboard` board calibration. Only one host application can own a COM port at a time.
 
-Use **CAN** for robot commands and the 500 Hz fast telemetry frame. Use **referee UART** when SCV2 should receive referee power and energy directly.
+## Next
 
-### Continuous diagnostics
-
-Use **USART1 telemetry** for an always-on 69-field `T1` stream without sharing the USB port. Connect a 3.3 V receiver to PA9 at 921600 baud.
-
-### Bench and pit work
-
-Use **USB CDC** for the interactive CLI. USB can also mirror `T1` telemetry, but only one host application can normally own the COM port at a time.
-
-## Next steps
-
-- Decode the fast frame: [CAN telemetry](../can-telemetry/)
-- Operate the diagnostic console: [USB CLI](../usb-cli/)
-- Connect the dashboard: [Telemetry transports](../telemetry/)
+- [CAN telemetry](../can-telemetry/)
+- [USB CLI](../usb-cli/)
+- [Telemetry transports](../telemetry/)

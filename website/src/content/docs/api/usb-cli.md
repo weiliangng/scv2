@@ -1,35 +1,26 @@
 ---
 title: USB CLI
-description: Connect to SCV2 over USB CDC and use its diagnostic and control commands safely.
+description: Connect to SCV2 over USB CDC and run diagnostic, control, and calibration commands.
 sidebar:
   order: 3
 ---
 
-The USB CDC command-line interface exposes measurements, controller state, mode selection, manual control, and expert calibration functions.
+The USB CDC command-line interface exposes live measurements, controller state, mode overrides, and calibration commands.
 
 :::danger[Power hardware]
-Commands such as `ctrl`, `pset`, and `swen` change controller behavior. `gpio`, `dac`, and `cal` can directly affect hardware outputs or calibration. Use them only with a known circuit, a current-limited supply, a safe load, and an accessible shutdown method.
+`ctrl`, `pset`, and `swen` alter power-stage behavior. `gpio`, `dac`, and `cal` write hardware outputs or calibration directly. Run them only with a current-limited supply, a known load, and an accessible disconnect.
 :::
 
-## Connect
+## Serial settings
 
-SCV2 appears on Windows 10 or 11 as `STM32 Virtual ComPort (COMx)` or `USB Serial Device (COMx)`. Use a USB data cable and configure the terminal as:
+SCV2 enumerates on Windows 10/11 as `STM32 Virtual ComPort (COMx)` or `USB Serial Device (COMx)`.
 
 | Setting | Value |
 |---|---|
-| Connection | Serial |
-| Port | Assigned SCV2 COM port |
-| Speed | 115200 |
-| Data bits | 8 |
-| Stop bits | 1 |
-| Parity | None |
-| Flow control | None |
+| Speed | 115200 (host convention; USB CDC ignores physical baud) |
+| Format | 8-N-1, no flow control |
 
-USB CDC does not physically depend on the selected baud rate; 115200 is the project convention.
-
-## Safe first session
-
-Enter:
+## First-session sequence
 
 ```text
 telemetry off
@@ -37,39 +28,39 @@ help
 status
 ```
 
-`status` is read-only and takes approximately one second because it averages 1,000 measurement samples. It reports mode, physical output pins, faults, lockouts, voltages, currents, energy, power setpoint, input-source state, and peripheral diagnostics.
+`status` averages 1,000 samples (~1 s) and prints mode, physical `SWEN` pin state, faults, lockouts, voltages, currents, energy, power setpoint, active source, and peripheral diagnostics.
 
-## Command summary
+![SCV2-Dashboard USB CLI tab showing full averaged status output from a connected board.](/scv2/assets/dashboard-cli.png)
 
-| Command | Purpose | Risk level |
+## Commands
+
+| Command | Action | Scope |
 |---|---|---|
-| `help` | Show available commands | Read-only |
+| `help` | List commands | Read-only |
 | `status` | Print averaged controller and diagnostic state | Read-only |
-| `telemetry on\|off\|toggle` | Control the USB `T1` telemetry mirror | Diagnostic |
-| `ctrl external\|manual\|measure\|direct` | Select requested controller mode | Control |
-| `pset <watts>` | Set manual power from −240 to +240 W | Control |
-| `swen 0\|1` | Publish a manual switch-enable request | Control |
-| `gpio write <PIN> <0\|1>` | Directly write an MCU GPIO | Expert |
-| `gpio toggle <PIN>` | Toggle an MCU GPIO | Expert |
-| `dac set <1\|3> <1\|2> <0..4095>` | Write a raw DAC value | Expert |
-| `cal set <NAME> <VALUE>` | Change active calibration in RAM | Calibration |
-| `cal load` | Replace active values with saved calibration | Calibration |
-| `cal save` | Persist the active calibration set | Calibration |
+| `telemetry on\|off\|toggle` | Toggle USB `T1`/`T2`/`D1` mirror | Diagnostic |
+| `ctrl external\|manual\|measure\|direct` | Select controller mode | Control |
+| `pset <watts>` | Set manual power (`−240` to `+240` W) | Control |
+| `swen 0\|1` | Publish manual switch-enable request | Control |
+| `gpio write <PIN> <0\|1>` | Write MCU GPIO | Expert |
+| `gpio toggle <PIN>` | Toggle MCU GPIO | Expert |
+| `dac set <1\|3> <1\|2> <0..4095>` | Write raw DAC value | Expert |
+| `cal set <NAME> <VALUE>` | Update active calibration in RAM | Calibration |
+| `cal load` | Reload saved calibration from flash | Calibration |
+| `cal save` | Persist active calibration to flash | Calibration |
 
 ## Controller modes
 
 | Mode | Behavior |
 |---|---|
-| `external` | Fresh referee UART first, then fresh CAN, then no source. Default after boot. |
-| `manual` | Persistent `pset` and `swen` values together with the physical pushbutton. |
-| `measure` | Measurements continue while switch enable is forced off. |
-| `direct` | Guarded power-stage GPIOs and DAC1 become available for expert bench control. |
+| `external` | Referee UART first, then CAN, then no source (boot default) |
+| `manual` | Uses `pset` and `swen` with physical pushbutton |
+| `measure` | Measurements active; `SWEN` forced off |
+| `direct` | Enables guarded power-stage GPIOs and DAC1 for bench testing |
 
-Changing mode resets the pushbutton switch-enable request to off. Fault and undervoltage protection override all modes, including direct mode.
+Switching modes resets the pushbutton `SWEN` request to off. Faults and UVLO override all modes, including `direct`.
 
-## Manual-operation pattern
-
-Use only on an approved current-limited setup:
+## Manual-test pattern
 
 ```text
 swen 0
@@ -83,15 +74,12 @@ ctrl external
 status
 ```
 
-Always request `swen 0` before returning to external control, then verify the physical switch-enable output using `status`.
+Always set `swen 0` before returning to `external` mode, then verify `SWEN` state in `status`.
 
-## Input behavior
+## Input rules
 
-- Commands and arguments are case-sensitive and normally lowercase.
-- Calibration names are uppercase.
-- GPIO names are case-insensitive; `PB4` and `b4` are equivalent.
-- Up and Down browse history; normal cursor editing keys are supported.
-- `Ctrl+C` cancels the current input line.
-- Lines are limited to 119 characters and 15 tokens.
+- Commands and arguments are lowercase and case-sensitive; calibration names are uppercase; GPIO names are case-insensitive (`PB4` = `b4`).
+- Up/Down browse command history; `Ctrl+C` clears the current line.
+- Line limit: 119 characters, 15 tokens.
 
-For the complete calibration-name list, GPIO guards, DAC behavior, workflows, and troubleshooting, use the canonical [`CLI_GUIDE.md`](https://github.com/weiliangng/scv2/blob/main/CLI_GUIDE.md).
+Full calibration keys and GPIO guards are documented in [`CLI_GUIDE.md`](https://github.com/weiliangng/scv2/blob/main/CLI_GUIDE.md).
