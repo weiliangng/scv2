@@ -36,7 +36,7 @@ class Core(ct.Structure):
 
 
 class Pi(ct.Structure):
-    _fields_ = [(n,ct.c_float) for n in ('z','trim','kp','ki','target','limit')]+[('recovering',ct.c_bool)]
+    _fields_ = [(n,ct.c_float) for n in ('z','trim','kp','ki','target','limit')]+[('recovering',ct.c_bool),('enabled',ct.c_bool)]
 
 
 class Packet(ct.Structure):
@@ -67,6 +67,7 @@ def library():
         _lib.ScapAdaptiveCore_Validate.argtypes=[ct.POINTER(Core)]
         _lib.ScapAdaptiveCore_Validate.restype=ct.c_bool
         _lib.ScapEnergyPi_Init.argtypes=[ct.POINTER(Pi)]+[ct.c_float]*4
+        _lib.ScapEnergyPi_SetEnabled.argtypes=[ct.POINTER(Pi),ct.c_bool]
         _lib.ScapEnergyPi_Preview.argtypes=[ct.POINTER(Pi),ct.c_float]
         _lib.ScapEnergyPi_Preview.restype=ct.c_float
         _lib.ScapEnergyPi_Observe.argtypes=[ct.POINTER(Pi),ct.c_float,ct.c_float,ct.c_bool,ct.c_bool]

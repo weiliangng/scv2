@@ -210,22 +210,41 @@ void ScapEnergyPi_Init(scap_energy_pi_t *s, float kp, float ki, float target, fl
   s->target = target;
   s->limit = limit;
   s->recovering = true;
+  s->enabled = true;
+}
+
+void ScapEnergyPi_SetEnabled(scap_energy_pi_t *s, bool enabled)
+{
+  s->z = 0.0f;
+  s->trim = 0.0f;
+  /* Disabled hold paths must not later rebuild z from an old applied trim.
+   * Enabled starts from a cleared integral and integrates on the next frame. */
+  s->recovering = !enabled;
+  s->enabled = enabled;
 }
 
 float ScapEnergyPi_Preview(const scap_energy_pi_t *s, float energy_j)
 {
+  if (!s->enabled)
+    return 0.0f;
   return clamp(s->kp * (energy_j - s->target) + s->z, -s->limit, s->limit);
 }
 
 void ScapEnergyPi_Hold(scap_energy_pi_t *s, float applied_trim_w)
 {
   s->recovering = true;
-  s->trim = clamp(applied_trim_w, -s->limit, s->limit);
+  s->trim = s->enabled ? clamp(applied_trim_w, -s->limit, s->limit) : 0.0f;
 }
 
 void ScapEnergyPi_Observe(scap_energy_pi_t *s, float energy_j, float dt_s, bool integrate,
                           bool controllable)
 {
+  if (!s->enabled)
+  {
+    s->z = 0.0f;
+    s->trim = 0.0f;
+    return;
+  }
   if (!controllable || !isfinite(energy_j) || !isfinite(dt_s) || dt_s < 0)
     return;
   const float error = energy_j - s->target;

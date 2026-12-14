@@ -5,6 +5,13 @@
 #include <stdint.h>
 #include "scap_adaptive_core.h"
 
+/* T2 learn_flags additions. Bits 0-7 retain their existing meanings. */
+enum
+{
+  SCAP_ADAPTIVE_FLAG_PI_CONTROL_SUPPORTED = 1u << 8,
+  SCAP_ADAPTIVE_FLAG_PI_ENABLED = 1u << 9,
+};
+
 typedef struct
 {
   uint32_t algorithm, feedback, flags, map_version, checkpoint_generation;
@@ -31,6 +38,10 @@ void ScapAdaptive_DiagnosticObserver(uint32_t *minimum, uint32_t *mean, uint32_t
 uint32_t ScapAdaptive_Algorithm(void);
 float ScapAdaptive_Preview(float energy);
 void ScapAdaptive_SetAlgorithm(uint32_t algorithm);
+/* Runtime PI on/off. The slow-task owner applies requested transitions,
+ * clears z/trim and publishes confirmed state in learn_flags bits 8-9. */
+void ScapAdaptive_SetPiEnabled(bool enabled);
+bool ScapAdaptive_PiEnabled(void);
 /* Returns continuous-mode trim; only new energy frames can update PI/learning. */
 float ScapAdaptive_Control(uint32_t now_ms, uint32_t source, uint32_t energy_stamp, uint32_t phase,
                            bool enabled, float budget, float energy, bool continuous,

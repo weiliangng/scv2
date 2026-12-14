@@ -7,7 +7,7 @@ $setup = Join-Path $vs 'VC/Auxiliary/Build/vcvars64.bat'
 $out = Join-Path $repo 'build/policy-test'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $sources = @('scap_power_policy','scap_adaptive_math','scap_adaptive_core','scap_adaptive_checkpoint','scap_readonly_telemetry')
-$exports = @('ScapPowerPolicy_Reset','ScapPowerPolicy_Step','ScapPowerPolicy_Packets','ScapAdaptiveMath_Accumulate','ScapAdaptiveMath_Solve','ScapAdaptiveMath_Inverse','ScapAdaptiveCore_Size','ScapAdaptiveCore_Init','ScapAdaptiveCore_Observe','ScapAdaptiveCore_Validate','ScapEnergyPi_Init','ScapEnergyPi_Preview','ScapEnergyPi_Observe','ScapEnergyPi_Hold','ScapAdaptiveCheckpoint_Load','ScapAdaptiveCheckpoint_Save')
+$exports = @('ScapPowerPolicy_Reset','ScapPowerPolicy_Step','ScapPowerPolicy_Packets','ScapAdaptiveMath_Accumulate','ScapAdaptiveMath_Solve','ScapAdaptiveMath_Inverse','ScapAdaptiveCore_Size','ScapAdaptiveCore_Init','ScapAdaptiveCore_Observe','ScapAdaptiveCore_Validate','ScapEnergyPi_Init','ScapEnergyPi_SetEnabled','ScapEnergyPi_Preview','ScapEnergyPi_Observe','ScapEnergyPi_Hold','ScapAdaptiveCheckpoint_Load','ScapAdaptiveCheckpoint_Save')
 $exports += 'ScapReadonly_Format'
 $inputs = ($sources | ForEach-Object { '"' + (Join-Path $repo ('Core/Src/'+$_+'.c')) + '"' }) -join ' '
 $links = ($exports | ForEach-Object { '/EXPORT:'+$_ }) -join ' '

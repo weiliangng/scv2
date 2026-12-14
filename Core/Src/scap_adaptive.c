@@ -35,12 +35,14 @@ static scap_adaptive_core_t s_core;
 static scap_energy_pi_t s_pi;
 static volatile uint32_t s_requested_algorithm = 2u;
 static volatile bool s_map_requested, s_adopt_requested;
+static volatile bool s_requested_pi_enabled = true;
 static float s_requested_map[4], s_requested_seed[4];
 static volatile uint32_t s_algorithm = 2u; /* 0 legacy, 1 PI, 2 adaptive */
 static uint32_t s_source, s_energy_stamp, s_energy_ms, s_generation, s_last_save;
 static uint32_t s_phase, s_version;
 static bool s_restored, s_dirty, s_pending, s_save_failed, s_pi_active, s_burst;
 static volatile bool s_save_requested;
+static volatile bool s_pi_enabled = true;
 static float s_energy;
 static scap_adaptive_status_t s_status;
 static scap_save_quiet_t s_save_quiet;
@@ -86,6 +88,8 @@ void ScapAdaptive_Init(void)
   /* 10 ms ring spacing contributes endpoint timing uncertainty. */
   s_core.delay_s = 0.012f;
   memcpy(s_saved_theta, s_core.theta, sizeof(s_saved_theta));
+  s_requested_pi_enabled = true;
+  s_pi_enabled = true;
   ScapEnergyPi_Init(&s_pi, 1.0f, 0.4f, 30.0f, 25.0f);
   s_inv_clock = 1.0f / (float)SystemCoreClock;
   s_history_count = 0;
@@ -111,9 +115,19 @@ void ScapAdaptive_SetAlgorithm(uint32_t algorithm)
     s_requested_algorithm = algorithm;
 }
 
+void ScapAdaptive_SetPiEnabled(bool enabled) { s_requested_pi_enabled = enabled; }
+bool ScapAdaptive_PiEnabled(void) { return s_pi_enabled; }
+
 /* All model, PI and calibration-state mutation stays with the slow-task owner. */
 static void apply_requests(void)
 {
+  const bool pi_enabled = s_requested_pi_enabled;
+  if (pi_enabled != s_pi_enabled)
+  {
+    s_pi_enabled = pi_enabled;
+    ScapEnergyPi_SetEnabled(&s_pi, pi_enabled);
+    s_pi_active = false;
+  }
   if (s_requested_algorithm != s_algorithm)
   {
     s_algorithm = s_requested_algorithm;
@@ -240,7 +254,7 @@ float ScapAdaptive_Control(uint32_t now_ms, uint32_t source, uint32_t energy_sta
   s_energy = energy;
   const bool feedback = enabled && phase == SCAP_FEEDBACK_FRESH;
   s_collect = feedback && s_algorithm == 2u;
-  s_pi_active = feedback && s_algorithm != 0u && continuous && controllable;
+  s_pi_active = s_pi_enabled && feedback && s_algorithm != 0u && continuous && controllable;
   s_burst = feedback && !continuous;
   if (source != s_source)
   {
@@ -287,7 +301,7 @@ float ScapAdaptive_Control(uint32_t now_ms, uint32_t source, uint32_t energy_sta
           ScapAdaptiveCore_Observe(&s_core, snapshot->ms, energy, snapshot->totals, true);
       if (s_core.accepted != before)
         s_dirty = true;
-      if (changed && make_map() && continuous && controllable)
+      if (changed && make_map() && continuous && controllable && s_pi_enabled)
       {
         const unsigned d = g_latest.dir ? 0u : 1u;
         const float requested = g_latest.i_conv;
@@ -324,7 +338,9 @@ void ScapAdaptive_CommitMap(void)
   s_status.flags = (s_collect ? 1u : 0u) | (s_dirty ? 2u : 0u) | (s_restored ? 4u : 0u) |
                    (s_save_requested ? 8u : 0u) |
                    ((s_map_requested || s_adopt_requested) ? 16u : 0u) |
-                   (s_save_failed ? 32u : 0u) | (s_pi_active ? 64u : 0u) | (s_burst ? 128u : 0u);
+                   (s_save_failed ? 32u : 0u) | (s_pi_active ? 64u : 0u) | (s_burst ? 128u : 0u) |
+                   SCAP_ADAPTIVE_FLAG_PI_CONTROL_SUPPORTED |
+                   (s_pi_enabled ? SCAP_ADAPTIVE_FLAG_PI_ENABLED : 0u);
   s_status.map_version = s_version;
   s_status.checkpoint_generation = s_generation;
   s_status.budget = s_budget;

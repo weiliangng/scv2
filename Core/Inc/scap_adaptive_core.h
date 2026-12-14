@@ -35,6 +35,7 @@ typedef struct
   float trim;
   float kp, ki, target, limit;
   bool recovering;
+  bool enabled; /* Runtime on/off gate; disabled output and integration are zero. */
 } scap_energy_pi_t;
 
 uint32_t ScapAdaptiveCore_Size(void);
@@ -43,6 +44,9 @@ bool ScapAdaptiveCore_Observe(scap_adaptive_core_t *state, uint32_t sample_ms, f
                               const double totals[11], bool learn_gain);
 bool ScapAdaptiveCore_Validate(const scap_adaptive_core_t *state);
 void ScapEnergyPi_Init(scap_energy_pi_t *state, float kp, float ki, float target, float limit);
+/* Clear proportional/integral state on a transition. Re-enabling therefore
+ * starts from z=0; disabling suppresses output and integration. */
+void ScapEnergyPi_SetEnabled(scap_energy_pi_t *state, bool enabled);
 float ScapEnergyPi_Preview(const scap_energy_pi_t *state, float energy_j);
 void ScapEnergyPi_Observe(scap_energy_pi_t *state, float energy_j, float dt_s, bool integrate,
                           bool controllable);

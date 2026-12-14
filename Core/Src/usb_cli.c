@@ -312,7 +312,7 @@ static void usbcli_cmd_help(void)
       "  status\r\n"
       "  diag adaptive  (math only; requires UVLO and SWEN off)\r\n"
       "  diag runtime|crashes  (read-only runtime diagnostics / flash crash journal)\r\n"
-      "  learn status|save|set <gp> <bp> <gn> <bn>|mode <legacy|pi|adaptive>\r\n"
+      "  learn status|pi [on|off]|save|set <gp> <bp> <gn> <bn>|mode <legacy|pi|adaptive>\r\n"
       "  telemetry on|off|toggle  (USB mirror; USART1 is always on)\r\n"
       "  ctrl <external|manual|measure|direct>\r\n"
       "  pset <-240..240>\r\n"
@@ -1076,7 +1076,19 @@ static void usbcli_cmd_cal(int argc, char **argv)
 
 static void usbcli_cmd_learn(int argc, char **argv)
 {
-  if (argc<2) { usbcli_puts("usage: learn status|save|set <gp> <bp> <gn> <bn>|mode legacy|pi|adaptive\r\n");return; }
+  if (argc<2) { usbcli_puts("usage: learn status|pi [on|off]|save|set <gp> <bp> <gn> <bn>|mode legacy|pi|adaptive\r\n");return; }
+  if (usbcli_streq(argv[1],"pi"))
+  {
+    if (argc == 3 && (usbcli_streq(argv[2],"on") || usbcli_streq(argv[2],"off")))
+    {
+      ScapAdaptive_SetPiEnabled(usbcli_streq(argv[2],"on"));
+      usbcli_puts("queued: PI state reported in T2 learn_flags\r\n");
+    }
+    else if (argc == 2)
+      usbcli_printf("PI: %s\r\n", ScapAdaptive_PiEnabled() ? "on" : "off");
+    else usbcli_puts("usage: learn pi [on|off]\r\n");
+    return;
+  }
   if (usbcli_streq(argv[1],"save"))
   { ScapAdaptive_RequestSave();usbcli_puts("queued: checkpoint waits for |load| < 10 W for 3 s and a SWEN-off window\r\n");return; }
   if (usbcli_streq(argv[1],"mode") && argc==3)
