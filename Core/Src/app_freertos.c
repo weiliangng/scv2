@@ -87,14 +87,13 @@ void vApplicationStackOverflowHook(TaskHandle_t task, char *task_name)
   g_app_watchdog_failed = 1u;
   IWDG->KR = 0xccccu;
 
-  extern StaticTask_t defaultTaskControlBlock, usbCDCTxTaskControlBlock;
+  extern StaticTask_t defaultTaskControlBlock;
   extern StaticTask_t telemetryTaskControlBlock, myTask04ControlBlock;
   extern StaticTask_t myTask05ControlBlock, myTask06ControlBlock;
   uint32_t mask = 0u;
   if (task == (TaskHandle_t)&defaultTaskControlBlock)
     mask = 1u;
-  else if (task == (TaskHandle_t)&usbCDCTxTaskControlBlock)
-    mask = 2u;
+  /* Bit 1 remains reserved for historical USB-task crash records. */
   else if (task == (TaskHandle_t)&telemetryTaskControlBlock)
     mask = 4u;
   else if (task == (TaskHandle_t)&myTask04ControlBlock)

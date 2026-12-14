@@ -48,9 +48,9 @@
   * @brief Defines.
   * @{
   */
-/* Define size for the receive and transmit buffer over CDC */
-#define APP_RX_DATA_SIZE  1024
-#define APP_TX_DATA_SIZE  1024
+/* Only one full-speed OUT packet is armed at a time. IN transfers use the
+ * caller-owned buffer; no unused generated TX backing array is needed. */
+#define APP_RX_DATA_SIZE CDC_DATA_FS_MAX_PACKET_SIZE
 /* USER CODE BEGIN EXPORTED_DEFINES */
 
 /* USER CODE END EXPORTED_DEFINES */
@@ -107,6 +107,9 @@ extern USBD_CDC_ItfTypeDef USBD_Interface_fops_FS;
   */
 
 uint8_t CDC_Transmit_FS(uint8_t* Buf, uint16_t Len);
+/* Task-context retry of a packet held while the CLI receive stream was full. */
+void CDC_ResumeRx_FS(void);
+void CDC_NotifyRxSpace_FS(void);
 
 /* USER CODE BEGIN EXPORTED_FUNCTIONS */
 

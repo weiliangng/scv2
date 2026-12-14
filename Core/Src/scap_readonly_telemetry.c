@@ -1,4 +1,5 @@
 #include "scap_readonly_telemetry.h"
+#include "scap_text_writer.h"
 
 #include <limits.h>
 #include <math.h>
@@ -16,7 +17,7 @@ static int32_t scaled(float v, float scale)
   return (int32_t)n;
 }
 
-typedef struct { char *text; size_t size, used; } writer_t;
+typedef scap_text_writer_t writer_t;
 
 static void character(writer_t *w, char c)
 {
@@ -52,6 +53,19 @@ static void hex_word(writer_t *w, uint32_t value)
   static const char digits[] = "0123456789ABCDEF";
   for (int shift = 28; shift >= 0; shift -= 4)
     character(w, digits[(value >> shift) & 15u]);
+}
+
+/* Shared bounded decimal writer. No printf varargs, heap or float formatters. */
+void ScapText_Begin(scap_text_writer_t *w,char *out,size_t size,const char *prefix) {
+  w->text=out;w->size=size;w->used=0u;
+  while (*prefix) character(w,*prefix++);
+}
+void ScapText_U32(scap_text_writer_t *w,uint32_t value) { field(w,value); }
+void ScapText_I32(scap_text_writer_t *w,int32_t value) { signed_field(w,value); }
+size_t ScapText_End(scap_text_writer_t *w) {
+  character(w,'\r');character(w,'\n');
+  if (w->used>=w->size) { if(w->size)w->text[0]='\0';return 0u; }
+  w->text[w->used]='\0';return w->used;
 }
 
 size_t ScapReadonly_Format(char *out, size_t size, const scap_adaptive_evidence_t *e,

@@ -371,7 +371,7 @@ def write_t1(path, rows, mode, fields):
         for seq,r in enumerate(rows):
             data = dict.fromkeys(fields, 0)
             io = r['output_measured_A']
-            data.update(seq=seq, adc_hz=50000, adc_vbus=r['adc_vbus'], adc_vcap=r['adc_vcap'],
+            data.update(seq=seq, adc_hz=int(FW['SCAP_ADC_ISR_HZ']), adc_vbus=r['adc_vbus'], adc_vcap=r['adc_vcap'],
                         adc_iload=r['adc_iload'],
                         adc_iop=r['adc_iop'], adc_ion=r['adc_ion'],
                         vc_mV=int(r['vcap_V']*1000), vb_mV=int(r['vbus_V']*1000),

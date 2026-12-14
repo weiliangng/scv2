@@ -299,7 +299,7 @@ class FastPath:
         desired = int(current > 0)
         transition = desired != self.direction
         if transition:
-            if self.direction_elapsed + 1e-12 >= FW['SCAP_DIR_MIN_TRANSITION_ISR_CYCLES'] / 50000:
+            if self.direction_elapsed + 1e-12 >= FW['SCAP_DIR_MIN_TRANSITION_ISR_CYCLES'] / FW['SCAP_ADC_ISR_HZ']:
                 self.direction = desired
                 self.direction_elapsed = 0.0
             else:

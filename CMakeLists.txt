@@ -103,3 +103,6 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
     # Add user defined libraries
 )
+
+# Preserve stack-frame evidence for the merged communications owner.
+set_source_files_properties(Core/Src/usb_cli.c Core/Src/task_dbg_over_usb.c Core/Src/telemetry_uart.c Core/Src/referee_uart.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")

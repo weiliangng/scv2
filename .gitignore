@@ -21,3 +21,4 @@ website/.astro/
 
 # Python package build metadata
 *.egg-info/
+Core.zip

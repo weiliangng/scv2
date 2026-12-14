@@ -23,6 +23,8 @@
 
 /* USER CODE BEGIN INCLUDE */
 #include "usb_cli.h"
+#include "FreeRTOS.h"
+#include "task.h"
 #include "task_dbg_over_usb.h"
 /* USER CODE END INCLUDE */
 
@@ -92,7 +94,7 @@
 uint8_t UserRxBufferFS[APP_RX_DATA_SIZE];
 
 /** Data to send over USB CDC are stored in this buffer   */
-uint8_t UserTxBufferFS[APP_TX_DATA_SIZE];
+static volatile uint32_t s_rx_pending_len;
 
 /* USER CODE BEGIN PRIVATE_VARIABLES */
 
@@ -154,7 +156,8 @@ static int8_t CDC_Init_FS(void)
 {
   /* USER CODE BEGIN 3 */
   /* Set Application Buffers */
-  USBD_CDC_SetTxBuffer(&hUsbDeviceFS, UserTxBufferFS, 0);
+  s_rx_pending_len = 0u;
+  USBD_CDC_SetTxBuffer(&hUsbDeviceFS, NULL, 0);
   USBD_CDC_SetRxBuffer(&hUsbDeviceFS, UserRxBufferFS);
   return (USBD_OK);
   /* USER CODE END 3 */
@@ -167,6 +170,8 @@ static int8_t CDC_Init_FS(void)
 static int8_t CDC_DeInit_FS(void)
 {
   /* USER CODE BEGIN 4 */
+  s_rx_pending_len = 0u;
+  DbgUsb_OnSessionEnd();
   return (USBD_OK);
   /* USER CODE END 4 */
 }
@@ -262,11 +267,39 @@ static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
 static int8_t CDC_Receive_FS(uint8_t* Buf, uint32_t *Len)
 {
   /* USER CODE BEGIN 6 */
-  UsbCli_OnRx(Buf, *Len);
-  USBD_CDC_SetRxBuffer(&hUsbDeviceFS, &Buf[0]);
-  USBD_CDC_ReceivePacket(&hUsbDeviceFS);
+  if (UsbCli_OnRx(Buf, *Len))
+  {
+    USBD_CDC_SetRxBuffer(&hUsbDeviceFS, UserRxBufferFS);
+    USBD_CDC_ReceivePacket(&hUsbDeviceFS);
+  }
+  else
+  {
+    /* Do not re-arm OUT: USB NAK/backpressure retains this complete packet. */
+    s_rx_pending_len = *Len;
+  }
   return (USBD_OK);
   /* USER CODE END 6 */
+}
+
+void CDC_NotifyRxSpace_FS(void)
+{
+  if (s_rx_pending_len != 0u) DbgUsb_RequestService();
+}
+
+void CDC_ResumeRx_FS(void)
+{
+  /* Exclude USB deinit and the next OUT callback while re-arming. ADC/control
+   * interrupts above the RTOS syscall priority remain enabled. */
+  taskENTER_CRITICAL();
+  if (hUsbDeviceFS.dev_state == USBD_STATE_CONFIGURED &&
+      hUsbDeviceFS.pClassData != NULL && s_rx_pending_len != 0u &&
+      UsbCli_OnRx(UserRxBufferFS, s_rx_pending_len))
+  {
+    s_rx_pending_len = 0u;
+    USBD_CDC_SetRxBuffer(&hUsbDeviceFS, UserRxBufferFS);
+    USBD_CDC_ReceivePacket(&hUsbDeviceFS);
+  }
+  taskEXIT_CRITICAL();
 }
 
 /**

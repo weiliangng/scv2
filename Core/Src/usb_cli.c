@@ -10,6 +10,7 @@
 #include "stream_buffer.h"
 #include "task.h"
 #include "task_dbg_over_usb.h"
+#include "usbd_cdc_if.h"
 #include "telemetry_uart.h"
 
 #include "main.h"
@@ -1140,10 +1141,10 @@ static void usbcli_diag_learner(void)
 
 static void usbcli_diag_runtime(void)
 {
-  extern osThreadId defaultTaskHandle,usbCDCTxTaskHandle,telemetryTaskHandle,slowAdcTaskHandle,cliTaskHandle,uartParsingTaskHandle;
+  extern osThreadId defaultTaskHandle,telemetryTaskHandle,slowAdcTaskHandle,cliTaskHandle,uartParsingTaskHandle;
   extern volatile uint8_t g_app_watchdog_failed;
-  static const char *names[]={"default","usb_tx","telemetry","control","cli","uart_rx"};
-  const osThreadId handles[]={defaultTaskHandle,usbCDCTxTaskHandle,telemetryTaskHandle,slowAdcTaskHandle,cliTaskHandle,uartParsingTaskHandle};
+  static const char *names[]={"default","telemetry_usb","control","cli","uart_rx"};
+  const osThreadId handles[]={defaultTaskHandle,telemetryTaskHandle,slowAdcTaskHandle,cliTaskHandle,uartParsingTaskHandle};
   usbcli_printf("Diagnostic build: %s %s\r\n",__DATE__,__TIME__);
   usbcli_printf("Stack guard method=%u; control stack=%lu bytes\r\n",
     (unsigned)configCHECK_FOR_STACK_OVERFLOW,
@@ -1157,7 +1158,7 @@ static void usbcli_diag_runtime(void)
   usbcli_printf("Runtime diagnostics (read only): clock=%lu reset_flags=0x%08lX watchdog_boot=%lu failed=%u\r\n",
     (unsigned long)SystemCoreClock,(unsigned long)AppDiagnostics_ResetFlags(),
     (unsigned long)AppDiagnostics_WatchdogBoot(),(unsigned)g_app_watchdog_failed);
-  for (unsigned i=0;i<6;++i)
+  for (unsigned i=0;i<5;++i)
     usbcli_printf("  Stack unused minimum %s: %lu bytes\r\n",names[i],
       (unsigned long)(uxTaskGetStackHighWaterMark((TaskHandle_t)handles[i])*sizeof(StackType_t)));
   slow_task_diagnostics_t d;TelemetrySlowAdcTask_ReadDiagnostics(&d);
@@ -1370,29 +1371,22 @@ void UsbCli_Init(void)
   embedded_cli_init(&usbcli, "scv2> ", usbcli_put_char, NULL);
 }
 
-void UsbCli_OnRx(const uint8_t *buf, uint32_t len)
+bool UsbCli_OnRx(const uint8_t *buf, uint32_t len)
 {
-  uint8_t in_isr;
-  BaseType_t hpw = pdFALSE;
-
-  if ((usbcli_rx_stream == NULL) || (buf == NULL) || (len == 0U))
+  if (len == 0u) return true;
+  if (usbcli_rx_stream == NULL || buf == NULL ||
+      xStreamBufferSpacesAvailable(usbcli_rx_stream) < (size_t)len)
+    return false;
+  size_t sent;
+  if (usbcli_in_isr())
   {
-    return;
-  }
-
-  in_isr = usbcli_in_isr();
-  if (in_isr != 0U)
-  {
-    (void)xStreamBufferSendFromISR(usbcli_rx_stream, buf, (size_t)len, &hpw);
-    if (hpw != pdFALSE)
-    {
-      portYIELD_FROM_ISR(hpw);
-    }
+    BaseType_t hpw = pdFALSE;
+    sent = xStreamBufferSendFromISR(usbcli_rx_stream, buf, (size_t)len, &hpw);
+    portYIELD_FROM_ISR(hpw);
   }
   else
-  {
-    (void)xStreamBufferSend(usbcli_rx_stream, buf, (size_t)len, 0U);
-  }
+    sent = xStreamBufferSend(usbcli_rx_stream, buf, (size_t)len, 0u);
+  return sent == (size_t)len;
 }
 
 void UsbCli_Task(void const *argument)
@@ -1411,6 +1405,8 @@ void UsbCli_Task(void const *argument)
       continue;
     }
 
+    if (xStreamBufferSpacesAvailable(usbcli_rx_stream) >= CDC_DATA_FS_MAX_PACKET_SIZE)
+      CDC_NotifyRxSpace_FS();
     if (embedded_cli_insert_char(&usbcli, (char)ch))
     {
       usbcli_handle_line(&usbcli);

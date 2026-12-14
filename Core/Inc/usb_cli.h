@@ -5,10 +5,11 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 void UsbCli_Init(void);
-void UsbCli_OnRx(const uint8_t *buf, uint32_t len);
+bool UsbCli_OnRx(const uint8_t *buf, uint32_t len);
 void UsbCli_Task(void const *argument);
 
 #ifdef __cplusplus

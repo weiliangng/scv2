@@ -456,7 +456,7 @@ void ScapAdaptive_DiagnosticObserver(uint32_t *minimum, uint32_t *mean, uint32_t
   float previous_u = 0;
   bool previous_on = false;
   unsigned previous_dir = 0;
-  volatile float inputs[7] = {0.00002f, 24.0f, 20.0f, 4.0f, 10.0f, 80.0f, 3.0f};
+  volatile float inputs[7] = {SCAP_ADC_ISR_INTERVAL_S, 24.0f, 20.0f, 4.0f, 10.0f, 80.0f, 3.0f};
   uint32_t total = 0;
   *minimum = UINT32_MAX;
   *maximum = 0;

@@ -42,6 +42,7 @@
 #include "scap_io_owner.h"
 #include "scap_adaptive.h"
 #include "scap_readonly_telemetry.h"
+#include "scap_text_writer.h"
 #include "app_watchdog.h"
 #include "app_diagnostics.h"
 
@@ -91,11 +92,8 @@ DMA_HandleTypeDef hdma_usart3_rx;
 osThreadId defaultTaskHandle;
 uint32_t defaultTaskBuffer[ 128 ];
 osStaticThreadDef_t defaultTaskControlBlock;
-osThreadId usbCDCTxTaskHandle;
-uint32_t usbCDCTxTaskBuffer[ 256 ];
-osStaticThreadDef_t usbCDCTxTaskControlBlock;
 osThreadId telemetryTaskHandle;
-uint32_t telemetryTaskBuffer[ 640 ];
+uint32_t telemetryTaskBuffer[ 672 ];
 osStaticThreadDef_t telemetryTaskControlBlock;
 osThreadId slowAdcTaskHandle;
 uint32_t myTask04Buffer[ SCAP_SLOW_TASK_STACK_WORDS ];
@@ -128,7 +126,6 @@ static void MX_USART3_UART_Init(void);
 static void MX_USART1_UART_Init(void);
 static void MX_IWDG_Init(void);
 void StartDefaultTask(void const * argument);
-void StartUsbCDCTxTask(void const * argument);
 void StartTelemetryTask(void const * argument);
 void StartSlowAdcTask(void const * argument);
 void StartCliTask(void const * argument);
@@ -338,12 +335,8 @@ int main(void)
   osThreadStaticDef(defaultTask, StartDefaultTask, osPriorityNormal, 0, 128, defaultTaskBuffer, &defaultTaskControlBlock);
   defaultTaskHandle = osThreadCreate(osThread(defaultTask), NULL);
 
-  /* definition and creation of usbCDCTxTask */
-  osThreadStaticDef(usbCDCTxTask, StartUsbCDCTxTask, osPriorityNormal, 0, 256, usbCDCTxTaskBuffer, &usbCDCTxTaskControlBlock);
-  usbCDCTxTaskHandle = osThreadCreate(osThread(usbCDCTxTask), NULL);
-
   /* definition and creation of telemetryTask */
-  osThreadStaticDef(telemetryTask, StartTelemetryTask, osPriorityNormal, 0, 640, telemetryTaskBuffer, &telemetryTaskControlBlock);
+  osThreadStaticDef(telemetryTask, StartTelemetryTask, osPriorityNormal, 0, sizeof(telemetryTaskBuffer)/sizeof(telemetryTaskBuffer[0]), telemetryTaskBuffer, &telemetryTaskControlBlock);
   telemetryTaskHandle = osThreadCreate(osThread(telemetryTask), NULL);
 
   /* definition and creation of slowAdcTask */
@@ -940,7 +933,7 @@ static void MX_TIM2_Init(void)
   htim2.Instance = TIM2;
   htim2.Init.Prescaler = 0;
   htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
-  htim2.Init.Period = 1919;
+  htim2.Init.Period = 3839; /* 96 MHz / 3840 = 25 kHz. */
   htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
   htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
   if (HAL_TIM_Base_Init(&htim2) != HAL_OK)
@@ -1214,20 +1207,6 @@ void StartDefaultTask(void const * argument)
   /* USER CODE END 5 */
 }
 
-/* USER CODE BEGIN Header_StartUsbCDCTxTask */
-/**
-* @brief Function implementing the usbCDCTxTask thread.
-* @param argument: Not used
-* @retval None
-*/
-/* USER CODE END Header_StartUsbCDCTxTask */
-void StartUsbCDCTxTask(void const * argument)
-{
-  /* USER CODE BEGIN StartUsbCDCTxTask */
-  DbgUsb_TxTask(argument);
-  /* USER CODE END StartUsbCDCTxTask */
-}
-
 /* USER CODE BEGIN Header_StartTelemetryTask */
 /**
 * @brief Function implementing the telemetryTask thread.
@@ -1269,11 +1248,18 @@ void StartTelemetryTask(void const * argument)
   static uint32_t last_readonly_ms;
   static bool readonly_sent;
   char msg[640];
-  uint32_t previous_wake_tick = osKernelSysTick();
+  uint32_t next_wake_tick = osKernelSysTick();
+  DbgUsb_AttachTask();
   const uint32_t period_ticks = pdMS_TO_TICKS(TELEMETRY_TASK_PERIOD_MS);
   _Static_assert(pdMS_TO_TICKS(TELEMETRY_TASK_PERIOD_MS) > 0u, "Telemetry needs a nonzero tick period");
   for(;;)
   {
+    DbgUsb_Service();
+    const uint32_t tick = osKernelSysTick();
+    if ((int32_t)(tick - next_wake_tick) < 0) {
+      DbgUsb_Wait(next_wake_tick - tick);
+      continue;
+    }
     const uint32_t work_start_cycles = DWT->CYCCNT;
     const uint32_t now_ms = HAL_GetTick();
     if (last_adc_rate_ms == 0U)
@@ -1357,102 +1343,102 @@ void StartTelemetryTask(void const * argument)
     const uint32_t dac3_ch1 = HAL_DAC_GetValue(&hdac3, DAC_CHANNEL_1) & 0x0FFFu;
     const uint32_t dac3_ch2 = HAL_DAC_GetValue(&hdac3, DAC_CHANNEL_2) & 0x0FFFu;
     scap_adaptive_status_t st;ScapAdaptive_ReadStatus(&st);
-    int len = snprintf(msg,
-                       sizeof(msg),
-                       "T2,%lu,%lu,%lu,%lu,%lu,%u,%u,%u,%u,%u,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%u,%u,%u,%u,%u,%u,%u,%u,%lu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%d,%u,%u,%u,%u,%u,%ld,%ld,%u,%u,%u,%ld,%ld,%lu,%lu,%lu,%ld,%ld,%ld,%lu,%lu,%lu,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%lu,%lu,%lu,%lu,%ld,%lu,%lu,%lu\r\n",
-                       (unsigned long)hello_seq++,
-                       (unsigned long)adc_seq_hz,
-                       (unsigned long)dbg_stats.telemetry_records_dropped,
-                       (unsigned long)g_dma1_ch1_irq_cycles_last,
-                       (unsigned long)g_dma1_ch1_irq_cycles_max,
-                       (unsigned)adc_vcap,
-                       (unsigned)adc_vbus,
-                       (unsigned)adc_iload,
-                       (unsigned)adc_iop,
-                       (unsigned)adc_ion,
-                       (long)v_cap_mV,
-                       (long)v_bus_mV,
-                       (long)i_load_mA,
-                       (long)i_out_p_mA,
-                       (long)i_out_n_mA,
-                       (long)i_out_mA,
-                       (long)i_conv_mA,
-                       (long)pset_w,
-                       (unsigned long)btn_in,
-                       (unsigned long)dir_out,
-                       (unsigned long)swen_out,
-                       (unsigned long)mode_out,
-                       (unsigned long)rvsoff_out,
-                       (unsigned long)nsil_out,
-                       (unsigned long)led_out,
-                       (unsigned long)dac1_ch1,
-                       (unsigned long)dac1_ch2,
-                       (unsigned long)dac3_ch1,
-                       (unsigned long)dac3_ch2,
-                       (unsigned)control_status.mode_request,
-                       (unsigned)control_status.decision,
-                       control_status.swen_request ? 1u : 0u,
-                       g_is_safe ? 1u : 0u,
-                       control_status.uvlo_lockout ? 1u : 0u,
-                       control_status.fault_latched ? 1u : 0u,
-                       (unsigned)control_status.fault_bits,
-                       (unsigned)control_status.fault_healthy_ms,
-                       (unsigned long)can_bus_up,
-                       (unsigned)can_command.can_power,
-                       (unsigned)can_valid,
-                       control_status.can_fresh ? 1u : 0u,
-                       (unsigned)can_command.can_energy,
-                       (can_valid != 0u && !can_command.can_energy_disabled) ? 1u : 0u,
-                       control_status.can_fresh ? 1u : 0u,
-                       can_command.can_energy_disabled ? 1u : 0u,
-                       can_command.can_swen ? 1u : 0u,
-                       (unsigned)can_valid,
-                       control_status.can_fresh ? 1u : 0u,
-                       (unsigned)uart_command.power_w.value,
-                       uart_command.power_w.present ? 1u : 0u,
-                       control_status.uart_power_fresh ? 1u : 0u,
-                       (unsigned)uart_command.energy_j.value,
-                       uart_command.energy_j.present ? 1u : 0u,
-                       control_status.uart_energy_fresh ? 1u : 0u,
-                       (unsigned)uart_swen_req,
-                       (int)manual_command.power_w.value,
-                       manual_command.power_w.present ? 1u : 0u,
-                       manual_command.swen.value ? 1u : 0u,
-                       manual_command.swen.present ? 1u : 0u,
-                       pushbutton_command.swen.value ? 1u : 0u,
-                       pushbutton_command.swen.present ? 1u : 0u,
-                       (long)cap_energy_mj,
-                       (long)vcap_max_mV,
-                       cap_monitor_status.unhealthy_latched ? 1u : 0u,
-                       (unsigned)cap_monitor_status.bad_window_count,
-                       (unsigned)cap_monitor_status.derate_count,
-                       (long)cap_monitor_status.last_energy_gain_mj,
-                       (long)cap_monitor_status.last_vcap_gain_mv,
-                       (unsigned long)can_tx_enqueue_failures,
-                       (unsigned long)(st.algorithm),
-                       (unsigned long)(st.feedback),
-                       (long)((int32_t)(st.budget*1000.0f)),
-                       (long)((int32_t)(st.pi_trim*1000.0f)),
-                       (long)((int32_t)(st.pi_z*1000.0f)),
-                       (unsigned long)(st.flags),
-                       (unsigned long)(st.map_version),
-                       (unsigned long)(st.checkpoint_generation),
-                       (long)((int32_t)(st.theta[0]*1000000.0f)),
-                       (long)((int32_t)(st.theta[1]*1000000.0f)),
-                       (long)((int32_t)(st.theta[2]*1000000.0f)),
-                       (long)((int32_t)(st.theta[3]*1000000.0f)),
-                       (long)((int32_t)(st.coefficients[0]*1000.0f)),
-                       (long)((int32_t)(st.coefficients[1]*1000.0f)),
-                       (long)((int32_t)(st.coefficients[2]*1000.0f)),
-                       (long)((int32_t)(st.coefficients[3]*1000.0f)),
-                       (unsigned long)(st.windows[0]),
-                       (unsigned long)(st.windows[1]),
-                       (unsigned long)(st.accepted),
-                       (unsigned long)(st.rejected),
-                       (long)((int32_t)(st.sigma*1000.0f)),
-                       (unsigned long)((CanProtocol_IsLinkHealthy(now_ms)?1u:0u)),
-                       (unsigned long)((can_valid ? (uint32_t)(now_ms-can_command.can_cmd_timestamp) : UINT32_MAX)),
-                       (unsigned long)(now_ms));
+    scap_text_writer_t record;
+    ScapText_Begin(&record,msg,sizeof(msg),"T2");
+    ScapText_U32(&record,(uint32_t)((unsigned long)hello_seq++));
+    ScapText_U32(&record,(uint32_t)((unsigned long)adc_seq_hz));
+    ScapText_U32(&record,(uint32_t)((unsigned long)dbg_stats.telemetry_records_dropped));
+    ScapText_U32(&record,(uint32_t)((unsigned long)g_dma1_ch1_irq_cycles_last));
+    ScapText_U32(&record,(uint32_t)((unsigned long)g_dma1_ch1_irq_cycles_max));
+    ScapText_U32(&record,(uint32_t)((unsigned)adc_vcap));
+    ScapText_U32(&record,(uint32_t)((unsigned)adc_vbus));
+    ScapText_U32(&record,(uint32_t)((unsigned)adc_iload));
+    ScapText_U32(&record,(uint32_t)((unsigned)adc_iop));
+    ScapText_U32(&record,(uint32_t)((unsigned)adc_ion));
+    ScapText_I32(&record,(int32_t)((long)v_cap_mV));
+    ScapText_I32(&record,(int32_t)((long)v_bus_mV));
+    ScapText_I32(&record,(int32_t)((long)i_load_mA));
+    ScapText_I32(&record,(int32_t)((long)i_out_p_mA));
+    ScapText_I32(&record,(int32_t)((long)i_out_n_mA));
+    ScapText_I32(&record,(int32_t)((long)i_out_mA));
+    ScapText_I32(&record,(int32_t)((long)i_conv_mA));
+    ScapText_I32(&record,(int32_t)((long)pset_w));
+    ScapText_U32(&record,(uint32_t)((unsigned long)btn_in));
+    ScapText_U32(&record,(uint32_t)((unsigned long)dir_out));
+    ScapText_U32(&record,(uint32_t)((unsigned long)swen_out));
+    ScapText_U32(&record,(uint32_t)((unsigned long)mode_out));
+    ScapText_U32(&record,(uint32_t)((unsigned long)rvsoff_out));
+    ScapText_U32(&record,(uint32_t)((unsigned long)nsil_out));
+    ScapText_U32(&record,(uint32_t)((unsigned long)led_out));
+    ScapText_U32(&record,(uint32_t)((unsigned long)dac1_ch1));
+    ScapText_U32(&record,(uint32_t)((unsigned long)dac1_ch2));
+    ScapText_U32(&record,(uint32_t)((unsigned long)dac3_ch1));
+    ScapText_U32(&record,(uint32_t)((unsigned long)dac3_ch2));
+    ScapText_U32(&record,(uint32_t)((unsigned)control_status.mode_request));
+    ScapText_U32(&record,(uint32_t)((unsigned)control_status.decision));
+    ScapText_U32(&record,(uint32_t)(control_status.swen_request ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)(g_is_safe ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)(control_status.uvlo_lockout ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)(control_status.fault_latched ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)((unsigned)control_status.fault_bits));
+    ScapText_U32(&record,(uint32_t)((unsigned)control_status.fault_healthy_ms));
+    ScapText_U32(&record,(uint32_t)((unsigned long)can_bus_up));
+    ScapText_U32(&record,(uint32_t)((unsigned)can_command.can_power));
+    ScapText_U32(&record,(uint32_t)((unsigned)can_valid));
+    ScapText_U32(&record,(uint32_t)(control_status.can_fresh ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)((unsigned)can_command.can_energy));
+    ScapText_U32(&record,(uint32_t)((can_valid != 0u && !can_command.can_energy_disabled) ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)(control_status.can_fresh ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)(can_command.can_energy_disabled ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)(can_command.can_swen ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)((unsigned)can_valid));
+    ScapText_U32(&record,(uint32_t)(control_status.can_fresh ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)((unsigned)uart_command.power_w.value));
+    ScapText_U32(&record,(uint32_t)(uart_command.power_w.present ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)(control_status.uart_power_fresh ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)((unsigned)uart_command.energy_j.value));
+    ScapText_U32(&record,(uint32_t)(uart_command.energy_j.present ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)(control_status.uart_energy_fresh ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)((unsigned)uart_swen_req));
+    ScapText_I32(&record,(int32_t)((int)manual_command.power_w.value));
+    ScapText_U32(&record,(uint32_t)(manual_command.power_w.present ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)(manual_command.swen.value ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)(manual_command.swen.present ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)(pushbutton_command.swen.value ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)(pushbutton_command.swen.present ? 1u : 0u));
+    ScapText_I32(&record,(int32_t)((long)cap_energy_mj));
+    ScapText_I32(&record,(int32_t)((long)vcap_max_mV));
+    ScapText_U32(&record,(uint32_t)(cap_monitor_status.unhealthy_latched ? 1u : 0u));
+    ScapText_U32(&record,(uint32_t)((unsigned)cap_monitor_status.bad_window_count));
+    ScapText_U32(&record,(uint32_t)((unsigned)cap_monitor_status.derate_count));
+    ScapText_I32(&record,(int32_t)((long)cap_monitor_status.last_energy_gain_mj));
+    ScapText_I32(&record,(int32_t)((long)cap_monitor_status.last_vcap_gain_mv));
+    ScapText_U32(&record,(uint32_t)((unsigned long)can_tx_enqueue_failures));
+    ScapText_U32(&record,(uint32_t)((unsigned long)(st.algorithm)));
+    ScapText_U32(&record,(uint32_t)((unsigned long)(st.feedback)));
+    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.budget*1000.0f))));
+    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.pi_trim*1000.0f))));
+    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.pi_z*1000.0f))));
+    ScapText_U32(&record,(uint32_t)((unsigned long)(st.flags)));
+    ScapText_U32(&record,(uint32_t)((unsigned long)(st.map_version)));
+    ScapText_U32(&record,(uint32_t)((unsigned long)(st.checkpoint_generation)));
+    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.theta[0]*1000000.0f))));
+    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.theta[1]*1000000.0f))));
+    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.theta[2]*1000000.0f))));
+    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.theta[3]*1000000.0f))));
+    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.coefficients[0]*1000.0f))));
+    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.coefficients[1]*1000.0f))));
+    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.coefficients[2]*1000.0f))));
+    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.coefficients[3]*1000.0f))));
+    ScapText_U32(&record,(uint32_t)((unsigned long)(st.windows[0])));
+    ScapText_U32(&record,(uint32_t)((unsigned long)(st.windows[1])));
+    ScapText_U32(&record,(uint32_t)((unsigned long)(st.accepted)));
+    ScapText_U32(&record,(uint32_t)((unsigned long)(st.rejected)));
+    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.sigma*1000.0f))));
+    ScapText_U32(&record,(uint32_t)((unsigned long)((CanProtocol_IsLinkHealthy(now_ms)?1u:0u))));
+    ScapText_U32(&record,(uint32_t)((unsigned long)((can_valid ? (uint32_t)(now_ms-can_command.can_cmd_timestamp) : UINT32_MAX))));
+    ScapText_U32(&record,(uint32_t)((unsigned long)(now_ms)));
+    int len = (int)ScapText_End(&record);
     if (len > 0 && (size_t)len < sizeof(msg))
     {
       size_t msg_len = (size_t)len;
@@ -1485,17 +1471,11 @@ void StartTelemetryTask(void const * argument)
     if (work_cycles > s_telemetry_diagnostics.work_cycles_max)
       s_telemetry_diagnostics.work_cycles_max = work_cycles;
     s_telemetry_diagnostics.iterations++;
-    /* Stay on the 10 ms grid without raising priority. Skip deadlines already
-     * passed, so vTaskDelayUntil cannot replay a backlog in a tight loop.
-     * Unsigned subtraction also handles the 32-bit RTOS tick wrap. */
-    const uint32_t elapsed_ticks = osKernelSysTick() - previous_wake_tick;
-    if (elapsed_ticks >= period_ticks)
-    {
-      const uint32_t skipped = elapsed_ticks / period_ticks;
-      previous_wake_tick += skipped * period_ticks;
-      s_telemetry_diagnostics.skipped_periods += skipped;
-    }
-    (void)osDelayUntil(&previous_wake_tick, TELEMETRY_TASK_PERIOD_MS);
+    /* Service USB wakeups between snapshots; skip overdue telemetry deadlines. */
+    const uint32_t elapsed_ticks = osKernelSysTick() - next_wake_tick;
+    const uint32_t skipped = elapsed_ticks / period_ticks;
+    s_telemetry_diagnostics.skipped_periods += skipped;
+    next_wake_tick += (skipped + 1u) * period_ticks;
   }
   /* USER CODE END StartTelemetryTask */
 }

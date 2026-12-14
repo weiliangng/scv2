@@ -16,7 +16,8 @@
  * Maximum number of bytes to retain of history data
  * Define this to 0 to remove history support
  */
-#define EMBEDDED_CLI_HISTORY_LEN 1000
+/* Command entry stays enabled; recall/search storage is disabled for RAM. */
+#define EMBEDDED_CLI_HISTORY_LEN 0
 #endif
 
 #ifndef EMBEDDED_CLI_MAX_ARGC

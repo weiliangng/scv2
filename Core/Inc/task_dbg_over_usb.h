@@ -35,25 +35,20 @@ typedef struct
   uint32_t usb_disconnect_count;
 } DbgUsbStats;
 
-/*
- * Usage:
- * 1) Call DbgUsb_Init() once after HAL init, before starting the scheduler.
- * 2) Ensure MX_USB_Device_Init() is called from a task after the scheduler starts.
- * 3) Run DbgUsb_TxTask() inside a CubeMX-generated task (e.g., `usbCDCTxTask`).
- * 4) Use dbg_write() from task context for CLI/debug output.
- *
- * Notes:
- * - CLI output is queued reliably and has priority over telemetry output.
- * - dbg_try_write() is task-context, non-blocking, and all-or-nothing. Use it
- *   for lossy telemetry records that must not delay the application.
- * - dbg_write()/dbg_try_write() must not be called from an ISR.
- * - A USB disconnect discards stale buffered output from the previous session.
+/* The telemetry task is the sole USB TX consumer. It calls AttachTask once,
+ * Service between periodic snapshots, and Wait only until its next deadline.
+ * Service is nonblocking, including when USB is absent or the host stalls.
+ * CLI output has a separate blocking producer and unchanged queue capacity.
+ * Telemetry admission is nonblocking and whole-record; overload is counted.
+ * Disconnect discards queued output from the old USB session, as before.
  */
-
-// Create the stream buffer used for debug output. Call once at startup.
 void DbgUsb_Init(void);
-// Debug USB CDC TX task body. Call from a CubeMX-generated task entry function.
-void DbgUsb_TxTask(void const *argument);
+void DbgUsb_AttachTask(void);
+void DbgUsb_Service(void);
+void DbgUsb_Wait(uint32_t timeout_ticks);
+void DbgUsb_RequestService(void);
+/* USB lifecycle callback; nonblocking and safe before scheduler startup. */
+void DbgUsb_OnSessionEnd(void);
 
 // Called from the USB CDC TX-complete callback (ISR context) to wake the TX task.
 void DbgUsb_OnTxCompleteFromISR(void);
