@@ -22,7 +22,7 @@
 
 /*
  * Telemetry sent from the supercap board on DEVC_NODE_ID (little-endian).
- * See CAN_TELEMETRY.md in the repository root for a downstream decoder:
+ * See CAN_PROTOCOL.md in the repository root for a downstream decoder:
  *   bytes 0..1: load power in 0.1 W, unsigned
  *   bytes 2..3: capacitor voltage in 0.1 V, unsigned
  *   bytes 4..5: measured converter output current in 0.1 A, signed two's complement

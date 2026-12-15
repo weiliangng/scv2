@@ -427,7 +427,7 @@ The physical `Switch enable output (SWEN) pin` line is the relevant confirmation
 ## Related documentation
 
 - [SCV2 Dashboard setup guide](https://github.com/weiliangng/scv2-dashboard/blob/main/docs/SETUP.md)
-- [Downstream CAN telemetry receiver guide](CAN_TELEMETRY.md)
+- [CAN command and telemetry protocol](CAN_PROTOCOL.md)
 - [`agent.md`](agent.md), the advanced firmware, telemetry, and bench-test reference
 
 ## Adaptive numerical diagnostic

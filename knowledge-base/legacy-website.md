@@ -117,7 +117,7 @@ External mode uses a fresh referee UART command first, then a fresh CAN command.
 
 SCV2 sends an 8-byte frame using standard identifier `0x077`.
 
-The original page linked to `CAN_TELEMETRY.md` for the receiver guide.
+The original page linked to `CAN_PROTOCOL.md` for the receiver guide.
 
 ---
 

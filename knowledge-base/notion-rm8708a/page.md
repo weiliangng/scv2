@@ -124,7 +124,7 @@ data[7] = status_code; // OVP bits plus bit 2: fresh CAN command
 ```
 
 Positive `i_out_dA` charges the capacitor; negative values discharge it. See
-the repository-root `CAN_TELEMETRY.md` for the canonical status masks and
+the repository-root `CAN_PROTOCOL.md` for the canonical status masks and
 portable decoder.
 
 Command packet:
