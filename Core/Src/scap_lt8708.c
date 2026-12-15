@@ -123,7 +123,9 @@ static void publish(float vc,float vb) {
       .a=(float)(g->th[0]+(d?g->th[5]*r:g->th[5]*s1+g->th[6]*s2)),
       .b=(float)(g->th[1]+g->th[3]*s1+g->th[4]*s2+(d?g->th[6]*r*(1-r):0)),
       .c=(float)g->th[2], .ratio=r,
-      .r_lo=fmaxf(g->r_min_active,g->r_min_at_lock-.03f), .r_hi=g->r_max_at_lock+.03f,
+      /* Trial: fitted low-r cutoffs gate training, not feedforward inference.
+       * Physical voltage/current limits and cache freshness remain active. */
+      .r_lo=0.0f, .r_hi=g->r_max_at_lock+.03f,
       .valid=!s_reset && g->locked};
   }
   const uint32_t p=lock();for(unsigned d=0;d<2;d++)s_fast[d]=next[d];unlock(p);

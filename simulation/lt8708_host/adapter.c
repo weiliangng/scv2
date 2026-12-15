@@ -78,6 +78,24 @@ API void Test_PiEnabled(unsigned enabled){ScapReferee_SetPiEnabled(enabled!=0);T
 API void Test_ResetRequest(void){ScapReferee_AdoptCalibration();Test_Energy(30,100);}
 API unsigned Test_Locks(void){return ScapLt8708_LockedMask();}
 API void Test_LocalTick(void){test_ms+=10;ScapLt8708_Service1kHz();}
+API int Test_LowVoltage(float vc,int charge){
+  Test_Init();
+  s_local.leg[0].r_min_active=.5f;s_local.leg[0].r_min_at_lock=.5f;
+  s_local.leg[1].r_min_active=.6f;s_local.leg[1].r_min_at_lock=.6f;
+  publish(vc,24);float dac;bool limited;
+  return ScapLt8708Math_Dac(&s_fast[charge?1:0],charge!=0,charge?3:-3,vc,24,&dac,&limited);
+}
+API int Test_RangeKeepsCalibration(void){
+  Test_Init();
+  s_local.leg[1].r_min_active=.6f;s_local.leg[1].r_min_at_lock=.6f;
+  lt8708_cal_blob_t before,after;
+  lt8708_est_export_cal(&s_local,&before);
+  publish(13.2f,24.0f);
+  lt8708_est_export_cal(&s_local,&after);
+  float dac;bool limited;
+  const bool allowed=ScapLt8708Math_Dac(&s_fast[1],true,3,13.2f,24,&dac,&limited);
+  return allowed && !memcmp(&before,&after,sizeof(before));
+}
 API float Test_Inverse(const scap_lt8708_fast_leg_t *p,int ch,float bus,float vc,float vb,int *valid,int *limited) {
   float dac=0;bool lim;*valid=ScapLt8708Math_Dac(p,ch!=0,bus,vc,vb,&dac,&lim);*limited=lim;return dac;
 }

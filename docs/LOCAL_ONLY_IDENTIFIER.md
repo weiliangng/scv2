@@ -60,3 +60,32 @@ Dashboard old referee-map files cannot be imported/exported on T4 firmware.
 LTA4 stores the local model with calibration fingerprint, generation, CRC and
 commit marker. ADP1 and combined LTA3 checkpoints are intentionally not imported.
 The existing two 48-word logical slots and physical EEPROM region are retained.
+
+
+## Feedforward below learned ratio cutoffs
+
+The cached feedforward lower ratio bound is zero for both directions. A fitted
+`r_min_active` or `r_min_at_lock` still gates local learning and describes its
+training coverage; it no longer causes a switch back to static A/B feedforward.
+This permits extrapolation below the fitted range and should be assessed from
+measured current/power and referee PI trim, rather than interpreting lock as an
+accuracy guarantee there.
+
+This removes the observed charge handover near r=0.60 and discharge handover
+near r=0.50. At a roughly 23.5 V bus those were about 14.1 V and 11.7 V. Switching
+maps at those points had produced discontinuous DAC and capacitor-power steps.
+
+Unlocked/stale/invalid models still use static fallback. Upper ratio coverage,
+cached-ratio freshness, current/DAC limits, the +/-256-count learned authority,
+and existing voltage/SWEN/fault policy remain. The discharge low-voltage cutoff
+is still 0.20 times the runtime capacitor maximum (about 5.26 V at 26.3 V).
+No learned weights, knees, cutoffs, checkpoint layout or calibration fingerprint
+are changed by this inference policy. Existing LTA4 calibration restores normally.
+
+Validation: native runtime tests cover low-voltage inference in both directions,
+retained invalid-voltage fallback and an unchanged calibration blob. MinSizeRel
+build and live USB checks passed; build D8126288 restored both models from LTA4.
+The recorded discharge pass crossed the former boundary with P_cap about
+-90.16 to -90.10 W and DAC 2435 to 2436, replacing the earlier roughly -94 to
+-124 W / DAC 2426 to 2259 handover. These are observed operating points, not a
+controlled accuracy certification.

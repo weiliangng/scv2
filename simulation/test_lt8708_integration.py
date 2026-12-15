@@ -18,6 +18,13 @@ class IntegrationTests(unittest.TestCase):
         cls.c.Test_Frame.argtypes=[ct.c_char_p,ct.c_uint,ct.c_uint]
         cls.c.Test_Trim.restype=ct.c_float
         cls.c.Test_StaleFallback.restype=ct.c_float
+    def test_both_lower_ratio_gates_removed_without_calibration_change(self):
+        self.assertEqual(self.c.Test_RangeKeepsCalibration(),1)
+        self.c.Test_LowVoltage.argtypes=[ct.c_float,ct.c_int]
+        for charge in (0,1):
+            for vc in (5.,8.,11.7,14.1):self.assertEqual(self.c.Test_LowVoltage(vc,charge),1)
+            self.assertEqual(self.c.Test_LowVoltage(.5,charge),0)
+
     def test_inverse_is_direct_signed_power_balance(self):
         for charge in (False,True):
             p=FastLeg(-8,5.2,.015,20/24,.4,1.15,1)
