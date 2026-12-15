@@ -40,7 +40,8 @@
 #include "nvm_eeprom.h"
 #include "stm32g4xx_ll_dac.h"
 #include "scap_io_owner.h"
-#include "scap_adaptive.h"
+#include "scap_referee.h"
+#include "scap_lt8708.h"
 #include "scap_readonly_telemetry.h"
 #include "scap_text_writer.h"
 #include "app_watchdog.h"
@@ -1220,11 +1221,9 @@ static char s_readonly_record[288];
 
 static uint16_t format_readonly_record(uint32_t now_ms)
 {
-  static scap_adaptive_evidence_t evidence; /* telemetry producer owns this scratch */
   const uint32_t uid[3] = {HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2()};
-  ScapAdaptive_ReadEvidenceSummary(&evidence);
   return (uint16_t)ScapReadonly_Format(s_readonly_record, sizeof(s_readonly_record),
-      &evidence, now_ms, AppDiagnostics_BuildTag(), uid, AppDiagnostics_ResetFlags());
+      now_ms, AppDiagnostics_BuildTag(), uid, AppDiagnostics_ResetFlags());
 }
 
 void TelemetryTask_ReadDiagnostics(telemetry_task_diagnostics_t *out)
@@ -1247,6 +1246,8 @@ void StartTelemetryTask(void const * argument)
   static uint32_t adc_seq_hz = 0U;
   static uint32_t last_readonly_ms;
   static bool readonly_sent;
+  static uint32_t last_local_ms;
+  static unsigned local_dir;
   char msg[640];
   uint32_t next_wake_tick = osKernelSysTick();
   DbgUsb_AttachTask();
@@ -1342,9 +1343,9 @@ void StartTelemetryTask(void const * argument)
     const uint32_t dac1_ch2 = HAL_DAC_GetValue(&hdac1, DAC_CHANNEL_2) & 0x0FFFu;
     const uint32_t dac3_ch1 = HAL_DAC_GetValue(&hdac3, DAC_CHANNEL_1) & 0x0FFFu;
     const uint32_t dac3_ch2 = HAL_DAC_GetValue(&hdac3, DAC_CHANNEL_2) & 0x0FFFu;
-    scap_adaptive_status_t st;ScapAdaptive_ReadStatus(&st);
+    scap_referee_status_t st;ScapReferee_ReadStatus(&st);
     scap_text_writer_t record;
-    ScapText_Begin(&record,msg,sizeof(msg),"T2");
+    ScapText_Begin(&record,msg,sizeof(msg),"T4");
     ScapText_U32(&record,(uint32_t)((unsigned long)hello_seq++));
     ScapText_U32(&record,(uint32_t)((unsigned long)adc_seq_hz));
     ScapText_U32(&record,(uint32_t)((unsigned long)dbg_stats.telemetry_records_dropped));
@@ -1420,25 +1421,21 @@ void StartTelemetryTask(void const * argument)
     ScapText_I32(&record,(int32_t)((long)((int32_t)(st.pi_trim*1000.0f))));
     ScapText_I32(&record,(int32_t)((long)((int32_t)(st.pi_z*1000.0f))));
     ScapText_U32(&record,(uint32_t)((unsigned long)(st.flags)));
-    ScapText_U32(&record,(uint32_t)((unsigned long)(st.map_version)));
     ScapText_U32(&record,(uint32_t)((unsigned long)(st.checkpoint_generation)));
-    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.theta[0]*1000000.0f))));
-    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.theta[1]*1000000.0f))));
-    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.theta[2]*1000000.0f))));
-    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.theta[3]*1000000.0f))));
     ScapText_I32(&record,(int32_t)((long)((int32_t)(st.coefficients[0]*1000.0f))));
     ScapText_I32(&record,(int32_t)((long)((int32_t)(st.coefficients[1]*1000.0f))));
     ScapText_I32(&record,(int32_t)((long)((int32_t)(st.coefficients[2]*1000.0f))));
     ScapText_I32(&record,(int32_t)((long)((int32_t)(st.coefficients[3]*1000.0f))));
-    ScapText_U32(&record,(uint32_t)((unsigned long)(st.windows[0])));
-    ScapText_U32(&record,(uint32_t)((unsigned long)(st.windows[1])));
-    ScapText_U32(&record,(uint32_t)((unsigned long)(st.accepted)));
-    ScapText_U32(&record,(uint32_t)((unsigned long)(st.rejected)));
-    ScapText_I32(&record,(int32_t)((long)((int32_t)(st.sigma*1000.0f))));
     ScapText_U32(&record,(uint32_t)((unsigned long)((CanProtocol_IsLinkHealthy(now_ms)?1u:0u))));
     ScapText_U32(&record,(uint32_t)((unsigned long)((can_valid ? (uint32_t)(now_ms-can_command.can_cmd_timestamp) : UINT32_MAX))));
     ScapText_U32(&record,(uint32_t)((unsigned long)(now_ms)));
     int len = (int)ScapText_End(&record);
+    const bool local_due=(uint32_t)(now_ms-last_local_ms)>=500u;
+    if(local_due) {
+      len=(int)ScapLt8708_Format(msg,sizeof(msg),local_dir,now_ms);
+      local_dir^=1u;last_local_ms=now_ms;
+      hello_seq--; /* Diagnostic slot is not a missing T4 measurement. */
+    }
     if (len > 0 && (size_t)len < sizeof(msg))
     {
       size_t msg_len = (size_t)len;
@@ -1450,7 +1447,7 @@ void StartTelemetryTask(void const * argument)
         msg_len = sizeof(msg) - 1U;
       }
       uint16_t extra_len = 0u;
-      if (!readonly_sent || (uint32_t)(now_ms - last_readonly_ms) >= 1000u)
+      if (!local_due && (!readonly_sent || (uint32_t)(now_ms - last_readonly_ms) >= 1000u))
       {
         extra_len = format_readonly_record(now_ms);
         last_readonly_ms = now_ms;

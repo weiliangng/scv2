@@ -355,18 +355,18 @@ class CommMemoryTests(unittest.TestCase):
         self.assertIn('"telemetry_usb"', usb_cli)
         self.assertNotIn("usbCDCTxTaskHandle", usb_cli)
 
-        record = main_c.split('ScapText_Begin(&record,msg,sizeof(msg),"T2");',1)[1].split('ScapText_End(&record)',1)[0]
+        record = main_c.split('ScapText_Begin(&record,msg,sizeof(msg),"T4");',1)[1].split('ScapText_End(&record)',1)[0]
         conversions = re.findall(r'ScapText_(U32|I32)\(', record)
         t2_extension = json.loads((ROOT / "simulation" / "scv2_sim" / "t2_fields.json").read_text())
-        self.assertEqual(len(conversions), 69 + len(t2_extension))
+        self.assertEqual(len(conversions), 69 + len(t2_extension) - 10)
         self.assertEqual(len(t2_extension), 24)
 
         d1 = ct.create_string_buffer(512)
         d1_len = self.lib.HostD1_Format(d1, len(d1))
         d1_text = bytes(d1.raw[:d1_len]).decode("ascii")
-        self.assertTrue(d1_text.startswith("D1,"))
+        self.assertTrue(d1_text.startswith("D2,"))
         self.assertTrue(d1_text.endswith("\r\n"))
-        self.assertEqual(len(d1_text.rstrip("\r\n").split(",")), 1 + 21)
+        self.assertEqual(len(d1_text.rstrip("\r\n").split(",")), 1 + 4)
 
     def test_scheduler_deadline_model(self) -> None:
         """Model the exact signed-wrap/next-wake arithmetic in main.c.

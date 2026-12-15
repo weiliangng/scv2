@@ -1,6 +1,7 @@
 #include "scap_io_owner.h"
 #include "scap_power_policy.h"
-#include "scap_adaptive.h"
+#include "scap_referee.h"
+#include "scap_lt8708.h"
 #include <math.h>
 
 #include "main.h"
@@ -41,7 +42,7 @@ static void publish_fast_command(const control_fast_command_t *command)
 {
   const uint32_t p = __get_PRIMASK();
   __disable_irq();
-  ScapAdaptive_CommitMap();
+  ScapReferee_PublishStatus();
   const uint8_t next = (uint8_t)(s_fast_command_index ^ 1u);
   s_fast_commands[next] = *command;
   __DMB();
@@ -80,8 +81,8 @@ void ScapIo_Init(void)
       .p_set_w = 0.0f,
       .swen_output_request = false,
   };
-  ScapAdaptive_Init();
-  ScapAdaptive_CommitMap();
+  ScapReferee_Init();
+  ScapReferee_PublishStatus();
   s_fast_commands[0] = disabled;
   s_fast_commands[1] = disabled;
   s_fast_command_index = 0u;
@@ -403,13 +404,13 @@ void ScapIo_Resolve1kHz(void)
                                               : fabsf(delta) <= SCAP_LP_BURST_ENTER_DELTA_W);
     const float vb = fmaxf(g_latest.v_bus, 0.1f);
     const float wanted =
-        (command.p_set_w + ScapAdaptive_Preview((float)energy_j)) / vb - g_latest.i_load;
+        (command.p_set_w + ScapReferee_Preview((float)energy_j)) / vb - g_latest.i_load;
     const float limit = fminf(I_CONV_CLAMP_ABS_A, g_latest.v_cap * I_CAP_CLAMP_ABS_A / vb);
     const bool direction_allowed =
         wanted > 0 ? charge_vcap_lockout == 0u : discharge_vcap_lockout == 0u;
     const bool unlimited = (GPIO_SWEN_GPIO_Port->ODR & GPIO_SWEN_Pin) && fabsf(wanted) < limit &&
-                           fabsf(g_latest.i_conv) < limit - 0.1f;
-    const float trim = ScapAdaptive_Control(
+                           fabsf(g_latest.i_conv) < limit - 0.1f && !ScapLt8708_IsLimited();
+    const float trim = ScapReferee_Control(
         now_ms, (uint32_t)command.decision, energy_stamp, feedback_phase, true, command.p_set_w,
         (float)energy_j, !burst, transfer_allowed && direction_allowed, unlimited);
     if (energy_valid)
@@ -417,7 +418,7 @@ void ScapIo_Resolve1kHz(void)
       const scap_power_policy_output_t power =
           ScapPowerPolicy_Step(&s_power_policy, command.p_set_w, energy_j, p_chassis, g_latest.dir,
                                charge_vcap_lockout == 0u, discharge_vcap_lockout == 0u,
-                               ScapAdaptive_Algorithm() != 0u, trim);
+                               ScapReferee_Algorithm() != 0u, trim);
       command.p_set_w = power.p_set_w;
       energy_swen_allowed = power.swen_allowed;
     }
@@ -431,7 +432,7 @@ void ScapIo_Resolve1kHz(void)
   else
   {
     ScapPowerPolicy_Reset(&s_power_policy);
-    (void)ScapAdaptive_Control(now_ms, 0u, 0u, feedback_phase, false, command.p_set_w, 0.0f, false,
+    (void)ScapReferee_Control(now_ms, 0u, 0u, feedback_phase, false, command.p_set_w, 0.0f, false,
                                false, false);
   }
 

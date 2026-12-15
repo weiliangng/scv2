@@ -43,9 +43,9 @@ add_subdirectory(cmake/stm32cubemx)
 # other sources at the selected preset's optimization level.
 set_source_files_properties(Core/Src/stm32g4xx_it.c Core/Src/capacitor_monitor.c PROPERTIES COMPILE_OPTIONS "-O2")
 
-set_source_files_properties(Core/Src/scap_adaptive_math.c Core/Src/scap_adaptive_core.c Core/Src/scap_adaptive.c Core/Src/scap_io_owner.c Core/Src/telemetry_slow_adc_task.c Core/Src/scap_adaptive_checkpoint.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
+set_source_files_properties(Core/Src/scap_referee.c Core/Src/scap_io_owner.c Core/Src/telemetry_slow_adc_task.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
 
-set_source_files_properties(Core/Src/scap_adaptive.c PROPERTIES COMPILE_OPTIONS "-O2;-fstack-usage")
+set_source_files_properties(Core/Src/scap_referee.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
 set_source_files_properties(Core/Src/app_diagnostics.c Core/Src/crash_journal.c Core/Src/crash_journal_flash.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
 set_source_files_properties(Core/Src/main.c Core/Src/scap_readonly_telemetry.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
 
@@ -69,10 +69,11 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/telemetry_slow_adc_task.c
     Core/Src/referee_uart.c
     Core/Src/scap_power_policy.c
-    Core/Src/scap_adaptive_math.c
-    Core/Src/scap_adaptive.c
-    Core/Src/scap_adaptive_core.c
-    Core/Src/scap_adaptive_checkpoint.c
+    Core/Src/scap_referee.c
+    Core/Src/scap_energy_pi.c
+    Core/Src/scap_lt8708.c
+    Core/Src/scap_lt8708_math.c
+    Core/Src/lt8708_dual_estimator.c
     Core/Src/scap_io_owner.c
     Core/Src/nvm_eeprom.c
     Core/Src/app_diagnostics.c
@@ -106,3 +107,13 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
 # Preserve stack-frame evidence for the merged communications owner.
 set_source_files_properties(Core/Src/usb_cli.c Core/Src/task_dbg_over_usb.c Core/Src/telemetry_uart.c Core/Src/referee_uart.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
+
+# Stack evidence for the replacement; same MinSizeRel optimization.
+set_source_files_properties(Core/Src/scap_lt8708.c Core/Src/scap_lt8708_math.c Core/Src/lt8708_dual_estimator.c PROPERTIES COMPILE_OPTIONS "-fstack-usage")
+
+# Referenced from the FreeRTOS PendSV assembly string; retain across LTO.
+target_link_options(${CMAKE_PROJECT_NAME} PRIVATE "-Wl,--undefined=vTaskSwitchContext")
+
+if(CMAKE_BUILD_TYPE STREQUAL "MinSizeRel")
+    target_link_options(${CMAKE_PROJECT_NAME} PRIVATE -flto=1 -save-temps=obj -fstack-usage)
+endif()

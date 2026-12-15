@@ -33,7 +33,8 @@
 #include "referee_uart.h"
 #include "eeprom_emul.h"
 #include "scap_io_owner.h"
-#include "scap_adaptive.h"
+#include "scap_referee.h"
+#include "scap_lt8708.h"
 #include "app_watchdog.h"
 #include "app_diagnostics.h"
 #include "crash_journal_flash.h"
@@ -386,6 +387,10 @@ void DMA1_Channel1_IRQHandler(void)
 
     uint16_t n_dac_p = clamp_u12((int32_t)(A_INP + (i_conv * B_INP)));
     uint16_t n_dac_n = clamp_u12((int32_t)(A_INN + (i_conv * B_INN)));
+    if (!ScapIo_IsDirectMode() && !uvlo_lockout && !fault_latched) {
+      if (dir_new) n_dac_p=clamp_u12((int32_t)ScapLt8708_DacFromIsr(i_conv,v_cap,v_bus,true,n_dac_p));
+      else n_dac_n=clamp_u12((int32_t)ScapLt8708_DacFromIsr(i_conv,v_cap,v_bus,false,n_dac_n));
+    }
 
 
 
@@ -467,8 +472,6 @@ void DMA1_Channel1_IRQHandler(void)
     g_latest.i_conv = i_conv;
     g_latest.p_chassis = p_chassis;
     g_latest.dir = (GPIO_DIR_GPIO_Port->ODR & GPIO_DIR_Pin);
-    ScapAdaptive_AccumulateFromIsr(irq_start_cycles,v_bus,v_cap,i_load,i_limit,
-        n_adc_iload!=0u && n_adc_iload!=4095u && n_adc_vbus!=0u && n_adc_vbus!=4095u);
   }
   else
   {

@@ -10,6 +10,7 @@ enum
 {
   SCAP_ADAPTIVE_FLAG_PI_CONTROL_SUPPORTED = 1u << 8,
   SCAP_ADAPTIVE_FLAG_PI_ENABLED = 1u << 9,
+  SCAP_ADAPTIVE_FLAG_CAP_POWER_MODEL = 1u << 10,
 };
 
 typedef struct
@@ -54,6 +55,7 @@ void ScapAdaptive_ReadStatus(scap_adaptive_status_t *status);
 void ScapAdaptive_ReadEvidenceSummary(scap_adaptive_evidence_t *summary);
 void ScapAdaptive_ReadEvidence(scap_adaptive_core_t *state);
 void ScapAdaptive_ServicePersistence(uint32_t now_ms);
+void ScapAdaptive_SaveFromLowPriority(uint32_t now_ms);
 void ScapAdaptive_RequestSave(void);
 bool ScapAdaptive_SetMap(float gp, float bp, float gn, float bn);
 void ScapAdaptive_AdoptCalibration(void);

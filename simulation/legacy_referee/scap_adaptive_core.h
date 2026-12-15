@@ -29,15 +29,7 @@ typedef struct
   float max_sigma_a, min_on_s, max_offset, offset_step, gain_excitation;
 } scap_adaptive_core_t;
 
-typedef struct
-{
-  float z;
-  float trim;
-  float kp, ki, target, limit;
-  bool recovering;
-  bool enabled; /* Runtime on/off gate; disabled output and integration are zero. */
-} scap_energy_pi_t;
-
+#include "scap_energy_pi.h"
 uint32_t ScapAdaptiveCore_Size(void);
 void ScapAdaptiveCore_Init(scap_adaptive_core_t *state);
 bool ScapAdaptiveCore_Observe(scap_adaptive_core_t *state, uint32_t sample_ms, float energy_j,

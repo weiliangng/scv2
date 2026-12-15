@@ -18,7 +18,7 @@
 #include "capacitor_monitor.h"
 #include "shared_state.h"
 #include "scap_io_owner.h"
-#include "scap_adaptive.h"
+#include "scap_referee.h"
 #include "telemetry_slow_adc_task.h"
 
 static volatile uint32_t s_can_tx_enqueue_failures;
@@ -137,7 +137,7 @@ void TelemetrySlowAdcTask_Run(void const *argument)
       s_diagnostics.control_cycles_max = work;
     s_diagnostics.iterations++;
     s_diagnostics.control_cycles_total += work;
-    ScapAdaptive_ServicePersistence(now_ms);
+    ScapReferee_ServicePersistence(now_ms);
     if ((uint32_t)(now_ms - last_can_bus_poll_ms) >= CAN_BUS_ACTIVITY_POLL_MS)
     {
       last_can_bus_poll_ms = now_ms;

@@ -613,10 +613,10 @@ class WeightedLearner(Learner):
 
 
 def source_manifest():
-    paths = ['Core/Src/scap_adaptive.c', 'Core/Inc/scap_adaptive.h',
-             'Core/Src/scap_adaptive_core.c', 'Core/Inc/scap_adaptive_core.h',
-             'Core/Src/scap_adaptive_checkpoint.c', 'Core/Inc/scap_adaptive_checkpoint.h',
-             'Core/Src/scap_adaptive_math.c', 'Core/Inc/scap_adaptive_math.h',
+    paths = ['Core/Src/scap_referee.c', 'Core/Inc/scap_referee.h',
+             'simulation/legacy_referee/scap_adaptive_core.c', 'simulation/legacy_referee/scap_adaptive_core.h',
+             'simulation/legacy_referee/scap_adaptive_checkpoint.c', 'simulation/legacy_referee/scap_adaptive_checkpoint.h',
+             'simulation/legacy_referee/scap_adaptive_math.c', 'simulation/legacy_referee/scap_adaptive_math.h',
              'Core/Src/can_protocol.c', 'simulation/scv2_sim/native.py',
              'Core/Src/stm32g4xx_it.c', 'Core/Src/scap_io_owner.c',
              'Core/Inc/scap_power_policy.h', 'Core/Src/scap_power_policy.c',

@@ -225,6 +225,7 @@ const char *AppDiagnostics_StackTaskName(uint32_t task_mask)
 
 /* Invoked from exception handlers. Preserve the original PC before the existing
  * watchdog/reset handling takes over; never attempt to resume faulting code. */
+__attribute__((used, externally_visible))
 void AppDiagnostics_FaultFromStack(const uint32_t *stack)
 {
   /* Also reset autonomously if an exception occurred before MX_IWDG_Init.

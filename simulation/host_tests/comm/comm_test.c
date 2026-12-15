@@ -543,15 +543,6 @@ uint32_t HostTelemetry_TryWritePair(const uint8_t *a, uint16_t alen, const uint8
 
 uint32_t HostD1_Format(uint8_t *out, uint32_t cap)
 {
-  scap_adaptive_evidence_t evidence;
-  const uint32_t uid[3] = {0x003A000Eu, 0x34323031u, 0x12345678u};
-  memset(&evidence, 0, sizeof(evidence));
-  evidence.windows[0] = 5u;
-  evidence.windows[1] = 5u;
-  evidence.gain_excitation = 0.02f;
-  evidence.window_ms = 600u;
-  evidence.min_on_s = 0.05f;
-  evidence.max_sigma_a = 0.125f;
-  return (uint32_t)ScapReadonly_Format((char *)out, cap, &evidence, 123456u, 0x003A000Eu,
-                                       uid, 0x08000000u);
+  const uint32_t uid[3]={0x003A000Eu,0x34323031u,0x12345678u};
+  return (uint32_t)ScapReadonly_Format((char *)out,cap,123456u,0x003A000Eu,uid,0x08000000u);
 }

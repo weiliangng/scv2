@@ -19,9 +19,9 @@
 #include "can_protocol.h"
 #include "command_inputs.h"
 #include "scap_io_owner.h"
-#include "scap_adaptive_math.h"
-#include "scap_adaptive_core.h"
-#include "scap_adaptive.h"
+#include "scap_referee.h"
+#include "scap_lt8708.h"
+#include "scap_lt8708_math.h"
 #include "telemetry_slow_adc_task.h"
 #include "telemetry_task.h"
 
@@ -312,7 +312,7 @@ static void usbcli_cmd_help(void)
       "  status\r\n"
       "  diag adaptive  (math only; requires UVLO and SWEN off)\r\n"
       "  diag runtime|crashes  (read-only runtime diagnostics / flash crash journal)\r\n"
-      "  learn status|pi [on|off]|save|set <gp> <bp> <gn> <bn>|mode <legacy|pi|adaptive>\r\n"
+      "  learn status|pi [on|off]|save|reset|mode <legacy|pi|adaptive>\r\n"
       "  telemetry on|off|toggle  (USB mirror; USART1 is always on)\r\n"
       "  ctrl <external|manual|measure|direct>\r\n"
       "  pset <-240..240>\r\n"
@@ -1064,33 +1064,33 @@ static void usbcli_cmd_cal_apply(int argc, char **argv)
 
 static void usbcli_cmd_cal(int argc, char **argv)
 {
-  if (ScapAdaptive_Algorithm()!=0u ||
+  if (ScapReferee_Algorithm()!=0u ||
       HAL_GPIO_ReadPin(GPIO_SWEN_GPIO_Port,GPIO_SWEN_Pin)!=GPIO_PIN_RESET)
   {
     usbcli_puts("err: use learn mode legacy with SWEN off before cal edits; use learn save for learned-map checkpoint\r\n");
     return;
   }
   s_cal_mutated=false;usbcli_cmd_cal_apply(argc,argv);
-  if (s_cal_mutated) ScapAdaptive_AdoptCalibration();
+  if (s_cal_mutated) ScapReferee_AdoptCalibration();
 }
 
 static void usbcli_cmd_learn(int argc, char **argv)
 {
-  if (argc<2) { usbcli_puts("usage: learn status|pi [on|off]|save|set <gp> <bp> <gn> <bn>|mode legacy|pi|adaptive\r\n");return; }
+  if (argc<2) { usbcli_puts("usage: learn status|pi [on|off]|save|reset|mode legacy|pi|adaptive\r\n");return; }
   if (usbcli_streq(argv[1],"pi"))
   {
     if (argc == 3 && (usbcli_streq(argv[2],"on") || usbcli_streq(argv[2],"off")))
     {
-      ScapAdaptive_SetPiEnabled(usbcli_streq(argv[2],"on"));
-      usbcli_puts("queued: PI state reported in T2 learn_flags\r\n");
+      ScapReferee_SetPiEnabled(usbcli_streq(argv[2],"on"));
+      usbcli_puts("queued: PI state reported in T4 learn_flags\r\n");
     }
     else if (argc == 2)
-      usbcli_printf("PI: %s\r\n", ScapAdaptive_PiEnabled() ? "on" : "off");
+      usbcli_printf("PI: %s\r\n", ScapReferee_PiEnabled() ? "on" : "off");
     else usbcli_puts("usage: learn pi [on|off]\r\n");
     return;
   }
   if (usbcli_streq(argv[1],"save"))
-  { ScapAdaptive_RequestSave();usbcli_puts("queued: checkpoint waits for |load| < 10 W for 3 s and a SWEN-off window\r\n");return; }
+  { ScapReferee_RequestSave();usbcli_puts("queued: checkpoint waits for |load| < 10 W for 3 s and a SWEN-off window\r\n");return; }
   if (usbcli_streq(argv[1],"mode") && argc==3)
   {
     uint32_t algorithm;
@@ -1098,57 +1098,22 @@ static void usbcli_cmd_learn(int argc, char **argv)
     else if (usbcli_streq(argv[2],"pi")) algorithm=1u;
     else if (usbcli_streq(argv[2],"adaptive")) algorithm=2u;
     else { usbcli_puts("err: expected legacy, pi or adaptive\r\n");return; }
-    ScapAdaptive_SetAlgorithm(algorithm);usbcli_puts("ok\r\n");return;
+    ScapReferee_SetAlgorithm(algorithm);usbcli_puts("ok\r\n");return;
   }
-  if (usbcli_streq(argv[1],"set") && argc==6)
-  {
-    float values[4];
-    for (unsigned i=0;i<4;++i) if (!usbcli_parse_f32(argv[i+2],&values[i]))
-    { usbcli_puts("err: expected finite map values\r\n");return; }
-    if (!ScapAdaptive_SetMap(values[0],values[1],values[2],values[3]))
-    { usbcli_puts("err: map bounds, busy EEPROM, or missing UVLO/SWEN-off guard\r\n");return; }
-    usbcli_puts("ok: RAM map staged; learn save requests persistence\r\n");return;
+  if(usbcli_streq(argv[1],"reset") && argc==2){
+    if(!ScapIo_IsUvloLockout() || (GPIO_SWEN_GPIO_Port->ODR&GPIO_SWEN_Pin)){
+      usbcli_puts("err: reset requires UVLO and SWEN off\r\n");return;
+    }
+    ScapReferee_AdoptCalibration();usbcli_puts("ok: local-model reset queued\r\n");return;
   }
-  if (!usbcli_streq(argv[1],"status")) { usbcli_puts("err: unknown learn subcommand\r\n");return; }
-  scap_adaptive_status_t st;ScapAdaptive_ReadStatus(&st);
-  usbcli_printf("Adaptive mode/feedback/flags/map-version/checkpoint: %lu/%lu/0x%02lX/%lu/%lu\r\n",
-      (unsigned long)st.algorithm,(unsigned long)st.feedback,(unsigned long)st.flags,
-      (unsigned long)st.map_version,(unsigned long)st.checkpoint_generation);
-  usbcli_print_f32_6dp("gain_charge",st.theta[0]);usbcli_print_f32_6dp("offset_charge_A",st.theta[1]);
-  usbcli_print_f32_6dp("gain_discharge",st.theta[2]);usbcli_print_f32_6dp("offset_discharge_A",st.theta[3]);
-  usbcli_print_f32_6dp("A_INP",st.coefficients[0]);usbcli_print_f32_6dp("B_INP",st.coefficients[1]);
-  usbcli_print_f32_6dp("A_INN",st.coefficients[2]);usbcli_print_f32_6dp("B_INN",st.coefficients[3]);
-  usbcli_printf("Windows charge/discharge/accepted/rejected: %lu/%lu/%lu/%lu\r\n",
-      (unsigned long)st.windows[0],(unsigned long)st.windows[1],(unsigned long)st.accepted,(unsigned long)st.rejected);
-}
-
-static void usbcli_diag_learner(void)
-{
-  scap_adaptive_core_t core;ScapAdaptiveCore_Init(&core);
-  double totals[11]={0};
-  static const float pattern[4][4]={{.35f,2.0f,.15f,-3.0f},{.1f,5.0f,.4f,-5.0f},
-      {.3f,3.0f,.2f,-8.0f},{.2f,7.0f,.3f,-2.0f}};
-  static const float truth[4]={1.06f,.45f,.94f,-.35f};
-  (void)ScapAdaptiveCore_Observe(&core,0u,40.0f,totals,true);
-  uint32_t maximum=0;
-  for (unsigned k=0;k<120;++k)
-  {
-    const float *r=pattern[k%4u];
-    const float phi[4]={24.0f*r[0]*r[1],24.0f*r[0],24.0f*r[2]*r[3],24.0f*r[2]};
-    for (unsigned i=0;i<4;++i) { totals[i]+=(double)phi[i];totals[4]+=(double)phi[i]*truth[i]; }
-    totals[9]+=r[0];totals[10]+=r[2];
-    const uint32_t start=DWT->CYCCNT;
-    (void)ScapAdaptiveCore_Observe(&core,(k+1u)*600u,40.0f,totals,true);
-    const uint32_t elapsed=DWT->CYCCNT-start;if (elapsed>maximum) maximum=elapsed;
-    if (k%8u==0u) osDelay(1u);
-  }
-  bool passed=core.accepted==120u;
-  for (unsigned i=0;i<4;++i) passed=passed && fabsf(core.theta[i]-truth[i])<0.03f;
-  usbcli_printf("  C weighted learner fixture: %s; accepted=%lu; max cycles=%lu; state bytes=%u\r\n",
-      passed?"PASS":"FAIL",(unsigned long)core.accepted,(unsigned long)maximum,(unsigned)sizeof(core));
-  uint32_t lo,mid,hi;ScapAdaptive_DiagnosticObserver(&lo,&mid,&hi);
-  usbcli_printf("  Synthetic on-state observer cycles min/mean/max: %lu/%lu/%lu\r\n",
-      (unsigned long)lo,(unsigned long)mid,(unsigned long)hi);
+  if(!usbcli_streq(argv[1],"status")){usbcli_puts("err: unknown learn subcommand; referee map removed\r\n");return;}
+  scap_referee_status_t st;ScapReferee_ReadStatus(&st);
+  usbcli_printf("Local-only mode/feedback/flags/checkpoint: %lu/%lu/0x%lX/%lu\r\n",
+    (unsigned long)st.algorithm,(unsigned long)st.feedback,(unsigned long)st.flags,
+    (unsigned long)st.checkpoint_generation);
+  usbcli_puts("Referee gain/offset learner: removed; no feedforward dependency\r\n");
+  usbcli_printf("Local lock mask: %lu\r\n",(unsigned long)ScapLt8708_LockedMask());
+  usbcli_print_f32_6dp("pi_trim_W",st.pi_trim);usbcli_print_f32_6dp("pi_integral_W",st.pi_z);
 }
 
 static void usbcli_diag_runtime(void)
@@ -1191,15 +1156,7 @@ static void usbcli_diag_runtime(void)
     (unsigned long)d.control_cycles_max,(unsigned long)d.tick_gap_cycles_max,(unsigned long)d.gaps_over_2ms);
   usbcli_printf("  Control iterations/mean elapsed cycles: %lu/%lu\r\n",
     (unsigned long)d.iterations,(unsigned long)(d.iterations?d.control_cycles_total/d.iterations:0u));
-  scap_adaptive_core_t core;ScapAdaptive_ReadEvidence(&core);
-  for (unsigned i=0;i<2;++i)
-  {
-    float w=core.excitation[i][0],mean=w>0?core.excitation[i][1]/w:0;
-    float var=w>0?fmaxf(0,core.excitation[i][2]/w-mean*mean):0;
-    usbcli_print_f32_6dp(i?"  Discharge excitation current std A":"  Charge excitation current std A",sqrtf(var));
-  }
-  usbcli_printf("  Learner valid=%u last-rejection=%lu accepted/rejected=%lu/%lu\r\n",
-    ScapAdaptiveCore_Validate(&core)?1u:0u,(unsigned long)core.rejection,(unsigned long)core.accepted,(unsigned long)core.rejected);
+  usbcli_puts("  Referee learner: removed; local model status is in L1\r\n");
   app_fault_record_t fault;
   if (AppDiagnostics_ReadPreviousFault(&fault))
   {
@@ -1237,70 +1194,10 @@ static void usbcli_cmd_diag(int argc, char **argv)
 {
   if (argc==2 && usbcli_streq(argv[1],"runtime")) { usbcli_diag_runtime();return; }
   if (argc==2 && usbcli_streq(argv[1],"crashes")) { usbcli_diag_crashes();return; }
-  extern osThreadId slowAdcTaskHandle;
-  static const float truth[4] = {1.06f, 0.45f, 0.94f, -0.35f};
-  static const scap_adaptive_information_t base = {
-      {{4.0f, 1.0f, 0.0f, 0.0f}, {1.0f, 3.0f, 0.0f, 0.0f},
-       {0.0f, 0.0f, 5.0f, 1.0f}, {0.0f, 0.0f, 1.0f, 2.0f}},
-      {4.69f, 2.41f, 4.35f, 0.24f}};
-  static scap_adaptive_information_t state;
-  static float solution[4];
-  static const float phi[4] = {20.0f, 8.0f, -30.0f, 6.0f};
-  uint32_t minimum = UINT32_MAX, maximum = 0u, total = 0u;
-  bool passed = true;
-  if (argc != 2 || !usbcli_streq(argv[1], "adaptive"))
-  {
-    usbcli_puts("usage: diag adaptive|runtime|crashes\r\n");
-    return;
-  }
-  if (!ScapIo_IsUvloLockout() ||
-      HAL_GPIO_ReadPin(GPIO_SWEN_GPIO_Port, GPIO_SWEN_Pin) != GPIO_PIN_RESET)
-  {
-    usbcli_puts("err: diagnostic requires UVLO and SWEN off\r\n");
-    return;
-  }
-  usbcli_puts("Adaptive math diagnostic: no calibration, DAC, DIR or SWEN writes\r\n");
-  const float y = phi[0]*truth[0] + phi[1]*truth[1] + phi[2]*truth[2] + phi[3]*truth[3];
-  for (uint32_t i = 0u; i < 64u; ++i)
-  {
-    if (!ScapIo_IsUvloLockout() ||
-        HAL_GPIO_ReadPin(GPIO_SWEN_GPIO_Port, GPIO_SWEN_Pin) != GPIO_PIN_RESET)
-    {
-      usbcli_puts("err: diagnostic interrupted by changed operating conditions\r\n");
-      return;
-    }
-    state = base;
-    float a, b;
-    const uint32_t start = DWT->CYCCNT;
-    bool ok = ScapAdaptiveMath_Accumulate(&state, phi, y, 0.5f);
-    ok = ScapAdaptiveMath_Solve((const float (*)[4])state.information, state.rhs, solution) && ok;
-    ok = ScapAdaptiveMath_Inverse(2754.776956f, -124.090909f,
-                                 solution[0], solution[1], &a, &b) && ok;
-    const uint32_t cycles = DWT->CYCCNT - start;
-    minimum = cycles < minimum ? cycles : minimum;
-    maximum = cycles > maximum ? cycles : maximum;
-    total += cycles;
-    for (unsigned j = 0u; j < 4u; ++j)
-      ok = ok && fabsf(solution[j] - truth[j]) < 0.001f;
-    passed = passed && ok;
-    osDelay(1u); /* Keep watchdog/task progress and normal ISR load in the test. */
-  }
-  usbcli_diag_learner();
-  usbcli_printf("  Numerical fixture: %s (64 fits)\r\n", passed ? "PASS" : "FAIL");
-  usbcli_printf("  Core clock Hz: %lu\r\n", (unsigned long)SystemCoreClock);
-  usbcli_printf("  Update+solve+inverse cycles min/mean/max: %lu/%lu/%lu\r\n",
-      (unsigned long)minimum, (unsigned long)(total/64u), (unsigned long)maximum);
-  usbcli_printf("  Information+rhs bytes: %u; test solution bytes: %u\r\n",
-      (unsigned)sizeof(state), (unsigned)sizeof(solution));
-  usbcli_printf("  CLI/slow-task stack unused minimum bytes: %lu/%lu\r\n",
-      (unsigned long)(uxTaskGetStackHighWaterMark(NULL)*sizeof(StackType_t)),
-      (unsigned long)(uxTaskGetStackHighWaterMark((TaskHandle_t)slowAdcTaskHandle)*sizeof(StackType_t)));
-  usbcli_print_f32_6dp("  gain_charge", solution[0]);
-  usbcli_print_f32_6dp("  offset_charge", solution[1]);
-  usbcli_print_f32_6dp("  gain_discharge", solution[2]);
-  usbcli_print_f32_6dp("  offset_discharge", solution[3]);
+  usbcli_puts("usage: diag runtime|crashes (old adaptive diagnostic removed)\r\n");
 }
 
+__attribute__((noinline))
 static void usbcli_handle_line(struct embedded_cli *cli)
 {
   char **argv = NULL;
@@ -1410,8 +1307,9 @@ void UsbCli_Task(void const *argument)
 
   for (;;)
   {
+    ScapLt8708_Service1kHz();
     uint8_t ch = 0U;
-    const size_t n = xStreamBufferReceive(usbcli_rx_stream, &ch, 1U, portMAX_DELAY);
+    const size_t n = xStreamBufferReceive(usbcli_rx_stream, &ch, 1U, pdMS_TO_TICKS(1));
     if (n != 1U)
     {
       continue;

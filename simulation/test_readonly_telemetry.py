@@ -1,4 +1,4 @@
-"""Execute the production C formatter: units, eligibility, bounded and invalid data."""
+"""Exercise the historical offline D1 formatter: units, eligibility, bounded and invalid data."""
 import ctypes as ct
 import unittest
 from scv2_sim.native import library
