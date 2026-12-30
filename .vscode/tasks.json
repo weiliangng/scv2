@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "options": {
+    "cwd": "${workspaceFolder}",
+    "env": {"PATH": "${config:cortex-debug.armToolchainPath};C:/ST/STM32CubeCLT_1.22.0/Ninja/bin;${env:PATH}"}
+  },
+  "tasks": [
+    {
+      "label": "SCV2: configure MinSizeRel", "type": "process",
+      "command": "${config:cmake.cmakePath}", "args": ["--preset", "MinSizeRel"], "problemMatcher": []
+    },
+    {
+      "label": "SCV2: build MinSizeRel", "type": "process",
+      "command": "${config:cmake.cmakePath}", "args": ["--build", "--preset", "MinSizeRel", "--parallel", "4"],
+      "dependsOn": "SCV2: configure MinSizeRel", "problemMatcher": "$gcc",
+      "group": {"kind": "build", "isDefault": true}
+    },
+    {
+      "label": "SCV2: connect wireless probe", "type": "process",
+      "command": "${env:SystemRoot}/System32/WindowsPowerShell/v1.0/powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}/tools/connect-wireless-probe.ps1"], "problemMatcher": []
+    },
+    {
+      "label": "SCV2: prepare guarded flash", "type": "process",
+      "command": "${env:SystemRoot}/System32/WindowsPowerShell/v1.0/powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}/tools/prepare-wireless-debug.ps1", "-Toolchain", "${config:cortex-debug.armToolchainPath}"],
+      "problemMatcher": []
+    },
+    {
+      "label": "SCV2: build and prepare wireless flash",
+      "dependsOn": ["SCV2: build MinSizeRel", "SCV2: connect wireless probe", "SCV2: prepare guarded flash"],
+      "dependsOrder": "sequence", "problemMatcher": []
+    }
+  ]
+}

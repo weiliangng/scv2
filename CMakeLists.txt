@@ -65,6 +65,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/embedded_cli.c
     Core/Src/usb_cli.c
     Core/Src/telemetry_uart.c
+    Core/Src/telemetry_rtt.c
+    ThirdParty/SEGGER_RTT/SEGGER_RTT.c
     Core/Src/scap_readonly_telemetry.c
     Core/Src/telemetry_slow_adc_task.c
     Core/Src/referee_uart.c
@@ -91,6 +93,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
     ${CMAKE_SOURCE_DIR}/Middlewares/ST/EEPROM_Emul/Core
     ${CMAKE_SOURCE_DIR}/Middlewares/ST/EEPROM_Emul/Porting/STM32G4
+    ${CMAKE_SOURCE_DIR}/ThirdParty/SEGGER_RTT
 )
 
 # Add project symbols (macros)

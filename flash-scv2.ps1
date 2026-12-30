@@ -14,9 +14,9 @@ param(
     [switch]$BuildOnly,
     # Optional compatibility flag; power-off confirmation is no longer required.
     [switch]$BusOff,
-    [string]$StLinkSerial = '37FF71064E573436B1C61943',
-    [ValidatePattern('^[0-9A-Fa-f]{24}$')]
-    [string]$ExpectedUid = '003A000E35354B1332303432'
+    [string]$StLinkSerial = '',
+    [ValidatePattern('^([0-9A-Fa-f]{24})?$')]
+    [string]$ExpectedUid = ''
 )
 $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
@@ -75,16 +75,24 @@ try {
         # Powered reset/programming is explicitly allowed by the owner.
         # Do not alter firmware startup, output protection or watchdog behavior.
         Write-Host 'Programming will reset the MCU; outputs then follow normal firmware startup policy.'
-        if ([string]::IsNullOrWhiteSpace($StLinkSerial)) { throw 'Specify an ST-LINK serial number with -StLinkSerial.' }
         $programmer = Find-Tool 'STM32_Programmer_CLI.exe' 'STM32CubeProgrammer/bin/STM32_Programmer_CLI.exe'
-        $connection = @('-c','port=SWD','mode=HOTPLUG','freq=1000',"sn=$StLinkSerial")
-        $identity = Invoke-Tool $programmer ($connection + @('-r32','0x1FFF7590','12'))
+        $probeSelection = @()
+        if (![string]::IsNullOrWhiteSpace($StLinkSerial)) { $probeSelection = @("sn=$StLinkSerial") }
+        $connection = @('-c','port=SWD','mode=HOTPLUG','freq=1000') + $probeSelection
+        $identity = Invoke-Tool $programmer ($connection + @('-r32','0x1FFF7590','12','-r32','0xE0042000','4','-r16','0x1FFF75E0','2'))
+        if ($identity -notmatch '(?im)^0xE0042000\s*:\s*([0-9a-f]{8})' -or
+            ([Convert]::ToUInt32($Matches[1],16) -band 0xFFF) -ne 0x468) {
+            throw 'Expected an STM32G431/441 device (ID 0x468); programming refused.'
+        }
+        if ($identity -notmatch '(?im)^0x1FFF75E0\s*:\s*0080\b') {
+            throw 'Expected 128 KiB flash for the SCV2 application; programming refused.'
+        }
         if ($identity -notmatch '(?im)^0x1FFF7590\s*:\s*([0-9a-f]{8})\s+([0-9a-f]{8})\s+([0-9a-f]{8})') {
             throw 'Could not read target UID; programming refused.'
         }
         $actualUid = ($Matches[1]+$Matches[2]+$Matches[3]).ToUpperInvariant()
-        if ($actualUid -ne $ExpectedUid.ToUpperInvariant()) {
-            throw "UID mismatch: expected $ExpectedUid, found $actualUid. For another board, explicitly provide -ExpectedUid and -StLinkSerial."
+        if ($ExpectedUid -and $actualUid -ne $ExpectedUid.ToUpperInvariant()) {
+            throw "UID mismatch: expected $ExpectedUid, found $actualUid. Omit -ExpectedUid to allow any supported SCV2 board."
         }
         $backupDirectory = Join-Path $build ('flash-backups/' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
         [void](New-Item -ItemType Directory -Path $backupDirectory)
@@ -96,9 +104,13 @@ try {
         Copy-Item -LiteralPath $binary -Destination (Join-Path $backupDirectory 'programmed.bin')
         [ordered]@{ uid=$actualUid; stlink=$StLinkSerial; bytes=$length; sha256=$digest; image=$binary; preset='MinSizeRel' } |
             ConvertTo-Json | Set-Content -LiteralPath (Join-Path $backupDirectory 'programming.json') -Encoding UTF8
+        $python = Find-Tool 'python.exe' 'Python/python.exe'
+        [void](Invoke-Tool $python @((Join-Path $repo 'tools/flash_backup_store.py'),
+            '--root',(Split-Path -Parent $backupDirectory),'--run-dir',$backupDirectory,
+            '--backup',$backup,'--image',(Join-Path $backupDirectory 'programmed.bin'),'--consume-sources'))
         # Automatic erase covers only image pages (0..57 at most).
         # Never mass erase, modify option bytes, or touch journal/EEPROM pages 58..63.
-        $arguments = @('-c','port=SWD','mode=UR','freq=1000',"sn=$StLinkSerial",'-w',$binary,$applicationAddress,'-v','-rst')
+        $arguments = @('-c','port=SWD','mode=UR','freq=1000') + $probeSelection + @('-w',$binary,$applicationAddress,'-v','-rst')
         $log = Invoke-Tool $programmer $arguments
         $log | Set-Content -LiteralPath (Join-Path $backupDirectory 'programmer.log') -Encoding UTF8
         Write-Host "Programming and verification completed. Backup: $backupDirectory"

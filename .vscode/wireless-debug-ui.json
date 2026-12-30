@@ -1,0 +1,5 @@
+{
+  "startConfiguration": "SCV2: wireless attach (dashboard RTT stays connected)",
+  "resumeAfterSetup": true,
+  "watches": ["SystemCoreClock", "xTickCount", "uxCurrentNumberOfTasks", "g_telemetry_rtt_stats.records_dropped", "((TCB_t *)pxCurrentTCB)->pcTaskName", "g_telemetry_seq", "g_adc_seq_count", "g_telemetry_rtt_stats", "g_rtt_cli_commands", "g_rtt_cli_bad_frames", "g_rtt_cli_output_timeouts", "$pc", "$sp", "$lr"]
+}

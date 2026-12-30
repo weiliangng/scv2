@@ -1,0 +1,63 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "SCV2: wireless attach (dashboard RTT stays connected)",
+      "type": "cortex-debug",
+      "request": "attach",
+      "servertype": "external",
+      "cwd": "${workspaceFolder}",
+      "executable": "${workspaceFolder}/build/MinSizeRel/test.elf",
+      "gdbTarget": "192.168.4.1:2345",
+      "gdbPath": "${config:cortex-debug.armToolchainPath}/arm-none-eabi-gdb.exe",
+      "device": "STM32G431CB",
+      "preLaunchTask": "SCV2: connect wireless probe",
+      "svdFile": "${config:cortex-debug.armToolchainPath}/../../STMicroelectronics_CMSIS_SVD/STM32G431.svd",
+      "liveWatch": {"enabled": false},
+      "preAttachCommands": [
+        "set remotetimeout 30",
+        "set mem inaccessible-by-default off"
+      ],
+      "overrideAttachCommands": [
+        "monitor frequency 4000000",
+        "monitor swd_scan",
+        "attach 1",
+        "monitor vector_catch disable reset"
+      ],
+      "overrideResetCommands": ["source tools/wireless-reset.gdb"],
+      "overrideRestartCommands": ["source tools/wireless-reset.gdb"],
+      "breakAfterReset": true,
+      "swoConfig": {"enabled": false},
+      "rttConfig": {"enabled": false},
+      "presentation": {"group": "SCV2", "order": 1}
+    },
+    {
+      "name": "SCV2: flash + debug (MinSizeRel)",
+      "type": "cortex-debug",
+      "request": "launch",
+      "servertype": "external",
+      "cwd": "${workspaceFolder}",
+      "executable": "${workspaceFolder}/build/MinSizeRel/test.elf",
+      "gdbTarget": "192.168.4.1:2345",
+      "gdbPath": "${config:cortex-debug.armToolchainPath}/arm-none-eabi-gdb.exe",
+      "device": "STM32G431CB",
+      "preLaunchTask": "SCV2: build and prepare wireless flash",
+      "preLaunchCommands": ["set remotetimeout 60", "set mem inaccessible-by-default off"],
+      "overrideLaunchCommands": [
+        "monitor frequency 4000000",
+        "monitor swd_scan",
+        "attach 1",
+        "source build/MinSizeRel/wireless-flash-session.gdb"
+      ],
+      "overrideResetCommands": ["source tools/wireless-reset.gdb"],
+      "overrideRestartCommands": ["source tools/wireless-reset.gdb"],
+      "breakAfterReset": true,
+      "runToEntryPoint": "",
+      "svdFile": "${config:cortex-debug.armToolchainPath}/../../STMicroelectronics_CMSIS_SVD/STM32G431.svd",
+      "liveWatch": {"enabled": false},
+      "swoConfig": {"enabled": false},
+      "rttConfig": {"enabled": false},
+      "presentation": {"group": "SCV2", "order": 2}
+    }
+  ]
+}

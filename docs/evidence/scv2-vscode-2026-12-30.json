@@ -1,0 +1,498 @@
+{
+  "date": "2026-12-30",
+  "scope": "SCV2 VS Code Cortex-Debug environment",
+  "network": {
+    "probe": "192.168.4.1",
+    "interface": "Wi-Fi 5 / Realtek 8811CU",
+    "local_address": "192.168.4.2",
+    "ESP32_USB_COM_used": false,
+    "driver_installed_or_changed": false
+  },
+  "verified_programming_runs": [
+    {
+      "run_id": "20261230-170936-902030-vscode",
+      "uid": "003A000435354B1332303432",
+      "sha256": "354f9ae89245d9b8e2eee8bdb66dd3a96bcbd56381a7669095b7656c15ef394b",
+      "bytes": 110468,
+      "application_sections_verified": 8,
+      "reserved_pages_58_to_63_identical": true,
+      "options_unchanged": true,
+      "programming_verified": true,
+      "readback_sha256": "906a05a6b41b18e5addb917b194fd0e4747287babb1836e0b0a3f363c191cd0e"
+    },
+    {
+      "run_id": "20261230-171731-194955-vscode",
+      "uid": "003A000435354B1332303432",
+      "sha256": "354f9ae89245d9b8e2eee8bdb66dd3a96bcbd56381a7669095b7656c15ef394b",
+      "bytes": 110468,
+      "application_sections_verified": 8,
+      "reserved_pages_58_to_63_identical": true,
+      "options_unchanged": true,
+      "programming_verified": true,
+      "readback_sha256": "2b5c0b43e470109332770800e95350f7ccc3bd118eb6ff95e16a18b7bbcbc541"
+    },
+    {
+      "run_id": "20261230-173726-907763-vscode",
+      "uid": "003A000435354B1332303432",
+      "sha256": "354f9ae89245d9b8e2eee8bdb66dd3a96bcbd56381a7669095b7656c15ef394b",
+      "bytes": 110468,
+      "application_sections_verified": 8,
+      "reserved_pages_58_to_63_identical": true,
+      "options_unchanged": true,
+      "programming_verified": true,
+      "readback_sha256": "decbee5d3228e99a728f4212ddd5c2865214137028389a807f3db13dc34f0aca"
+    },
+    {
+      "run_id": "20261230-174115-114240-vscode",
+      "uid": "003A000435354B1332303432",
+      "sha256": "354f9ae89245d9b8e2eee8bdb66dd3a96bcbd56381a7669095b7656c15ef394b",
+      "bytes": 110468,
+      "application_sections_verified": 8,
+      "reserved_pages_58_to_63_identical": true,
+      "options_unchanged": true,
+      "programming_verified": true,
+      "readback_sha256": "7055e765aa08a77989137a7ae7129b5e01ad51dace7620f4341f2a24858aa0c3"
+    }
+  ],
+  "live_debug_verified": {
+    "pause_and_resume": true,
+    "source_frame": "prvCheckTasksWaitingTermination / tasks.c:3650",
+    "SystemCoreClock": 95999976,
+    "uxCurrentNumberOfTasks": 6,
+    "xTickCount": 340520,
+    "typed_expandable_watches": [
+      "((TCB_t *)pxCurrentTCB)->pcTaskName",
+      "g_telemetry_rtt_stats"
+    ],
+    "RTT_CLI_counters": [
+      0,
+      0,
+      0
+    ],
+    "views_opened": [
+      "Variables",
+      "Watch",
+      "Call Stack",
+      "Breakpoints",
+      "Peripherals",
+      "xRTOS"
+    ],
+    "dashboard_streaming_after_continue": true,
+    "probe_RTT_errors_at_last_healthy_check": 0
+  },
+  "failures_and_corrections": [
+    {
+      "failure": "GDB source path contained Windows backslashes interpreted by MI",
+      "phase": "Before flash",
+      "correction": "Workspace-relative forward-slash path"
+    },
+    {
+      "failure": "GDB logging filename included literal quotes on Windows",
+      "phase": "Before flash",
+      "correction": "Unquoted workspace-relative paths; host GDB logging smoke test"
+    },
+    {
+      "failure": "Temporary run-to-main breakpoint failed because GDB reported the target running",
+      "phase": "After verified flash",
+      "correction": "Replaced asynchronous starti with synchronous Black Magic vRun restart, register/frame and data-cache flush, reset-vector PC guard. Full IDE initial stop and Restart/step/Continue now live-verified."
+    },
+    {
+      "failure": "xFreeBytesRemaining cannot be evaluated",
+      "reason": "SCV2 has static FreeRTOS allocation and no dynamic heap counter",
+      "correction": "Configured watch list uses records_dropped instead; all 14 configured expressions subsequently returned typed values."
+    },
+    {
+      "failure": "Second launch panel helper timed out waiting for a stopped DAP frame",
+      "phase": "After second verified flash",
+      "correction": "Replaced asynchronous starti with synchronous Black Magic vRun restart, register/frame and data-cache flush, reset-vector PC guard. Full IDE initial stop and Restart/step/Continue now live-verified."
+    },
+    {
+      "failure": "USB Wi-Fi disconnected, then saw no networks while internal Wi-Fi saw ESP32 SSID",
+      "event_time": "17:20:03",
+      "windows_reason": "The network is disconnected by the driver",
+      "PnP_status": "OK / CM_PROB_NONE",
+      "driver_reported": "1030.38.712.2019 / netrtwlanu.inf",
+      "adapter_restart": "Denied: administrator rights unavailable",
+      "replug_retry": "User replugged; reconnection still failed",
+      "disposition": "Moving to laptop USB port restored connectivity; no driver replacement, laptop restart or ESP USB fallback. Subsequent live tests passed."
+    },
+    {
+      "failure": "Attempt to toggle mi-async after attaching failed even when thread-info reported stopped",
+      "phase": "After verified flash; application and reserved pages already matched",
+      "correction": "Removed MI mode toggling entirely. Synchronous Black Magic restart script keeps GDB in normal asynchronous mode."
+    }
+  ],
+  "validation": {
+    "flash_guard_unittests": 6,
+    "JSON_parse": true,
+    "panel_module_node_syntax": true,
+    "only_build_preset": "MinSizeRel"
+  },
+  "remaining_live_checks": [],
+  "final_state": {
+    "GDB_session_closed": true,
+    "target_execution_evidence": "Fresh dashboard telemetry after detach; 6 tasks and advancing ticks verified after IDE Restart",
+    "dashboard_left_open": true,
+    "dashboard_CLI_available": true,
+    "changes_committed": false
+  },
+  "hardware_diagnosis_update": "User identified SWD wires shorting together; prior power observations did not establish a power fault.",
+  "usb_adapter_recovery": {
+    "user_action": "Moved adapter to laptop USB port",
+    "SSID": "WirelessDebug-95D759",
+    "interface": "Wi-Fi 5",
+    "RSSI_dBm": -44,
+    "link_rx_Mbps": 150,
+    "link_tx_Mbps": 150,
+    "ready_check_passed": true,
+    "dashboard_sample_age_s": 0.024,
+    "driver_changes": false,
+    "laptop_reboot": false,
+    "root_cause": "Port/path association only; no USB electrical or driver root cause established"
+  },
+  "post_recovery_attach": {
+    "started": "2026-12-30T09:35:23.497Z",
+    "finished": "2026-12-30T09:36:11.503Z",
+    "session": "SCV2: wireless attach (dashboard RTT stays connected)",
+    "watches": [
+      {
+        "expression": "SystemCoreClock",
+        "value": "95999976",
+        "type": "uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "xTickCount",
+        "value": "1060252",
+        "type": "volatile TickType_t",
+        "expandable": false
+      },
+      {
+        "expression": "uxCurrentNumberOfTasks",
+        "value": "6",
+        "type": "volatile UBaseType_t",
+        "expandable": false
+      },
+      {
+        "expression": "g_telemetry_rtt_stats.records_dropped",
+        "value": "87819",
+        "type": "uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "((TCB_t *)pxCurrentTCB)->pcTaskName",
+        "value": "[16]",
+        "type": "char [16]",
+        "expandable": true
+      },
+      {
+        "expression": "g_telemetry_seq",
+        "value": "103905",
+        "type": "volatile uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "g_adc_seq_count",
+        "value": "26506035",
+        "type": "volatile uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "g_telemetry_rtt_stats",
+        "value": "{...}",
+        "type": "volatile TelemetryRttStats",
+        "expandable": true
+      },
+      {
+        "expression": "g_rtt_cli_commands",
+        "value": "0",
+        "type": "volatile uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "g_rtt_cli_bad_frames",
+        "value": "0",
+        "type": "volatile uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "g_rtt_cli_output_timeouts",
+        "value": "0",
+        "type": "volatile uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "$pc",
+        "value": "0x800e4b4 <ScapLt8708_DacFromIsr+84>",
+        "type": "void (*)()",
+        "expandable": false
+      },
+      {
+        "expression": "$sp",
+        "value": "0x20007f78",
+        "type": "void *",
+        "expandable": false
+      },
+      {
+        "expression": "$lr",
+        "value": "0x800e4b5 <ScapLt8708_DacFromIsr+84>",
+        "type": "void (*)()",
+        "expandable": false
+      }
+    ],
+    "frame": {
+      "id": 4096,
+      "source": {
+        "name": "C:/Users/ngwei/OneDrive/Documents/GitHub/scv2/Core/Src/scap_lt8708.c",
+        "path": "c:\\Users\\ngwei\\OneDrive\\Documents\\GitHub\\scv2\\Core\\Src\\scap_lt8708.c",
+        "sourceReference": 0
+      },
+      "line": 103,
+      "column": 0,
+      "name": "ScapLt8708_DacFromIsr@0x0800e4b4",
+      "instructionPointerReference": "0x0800e4b4"
+    },
+    "views": [
+      "workbench.debug.action.focusVariablesView",
+      "workbench.debug.action.focusCallStackView",
+      "workbench.debug.action.focusBreakpointsView",
+      "workbench.debug.action.focusWatchView",
+      "mcu-debug.peripheral-viewer.svd.focus",
+      "rtos-views.rtos.focus"
+    ],
+    "resumed": true,
+    "ok": true,
+    "errors": []
+  },
+  "post_recovery_full_launch": {
+    "started": "2026-12-30T09:41:05.435Z",
+    "trusted": true,
+    "stage": "complete",
+    "watches": [
+      {
+        "expression": "SystemCoreClock",
+        "value": "95999976",
+        "type": "uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "xTickCount",
+        "value": "1519",
+        "type": "volatile TickType_t",
+        "expandable": false
+      },
+      {
+        "expression": "uxCurrentNumberOfTasks",
+        "value": "6",
+        "type": "volatile UBaseType_t",
+        "expandable": false
+      },
+      {
+        "expression": "g_telemetry_rtt_stats.records_dropped",
+        "value": "101",
+        "type": "uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "((TCB_t *)pxCurrentTCB)->pcTaskName",
+        "value": "[16]",
+        "type": "char [16]",
+        "expandable": true
+      },
+      {
+        "expression": "g_telemetry_seq",
+        "value": "148",
+        "type": "volatile uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "g_adc_seq_count",
+        "value": "37999",
+        "type": "volatile uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "g_telemetry_rtt_stats",
+        "value": "{...}",
+        "type": "volatile TelemetryRttStats",
+        "expandable": true
+      },
+      {
+        "expression": "g_rtt_cli_commands",
+        "value": "0",
+        "type": "volatile uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "g_rtt_cli_bad_frames",
+        "value": "0",
+        "type": "volatile uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "g_rtt_cli_output_timeouts",
+        "value": "0",
+        "type": "volatile uint32_t",
+        "expandable": false
+      },
+      {
+        "expression": "$pc",
+        "value": "0x800465a <prvIdleTask+10>",
+        "type": "void (*)()",
+        "expandable": false
+      },
+      {
+        "expression": "$sp",
+        "value": "0x20006790 <xIdleStack+496>",
+        "type": "void *",
+        "expandable": false
+      },
+      {
+        "expression": "$lr",
+        "value": "0x8002141 <prvTaskExitError>",
+        "type": "void (*)()",
+        "expandable": false
+      }
+    ],
+    "views": [
+      "workbench.debug.action.focusVariablesView",
+      "workbench.debug.action.focusCallStackView",
+      "workbench.debug.action.focusBreakpointsView",
+      "workbench.debug.action.focusWatchView",
+      "mcu-debug.peripheral-viewer.svd.focus",
+      "rtos-views.rtos.focus"
+    ],
+    "errors": [],
+    "session": "SCV2: flash + debug (MinSizeRel)",
+    "initialFrame": {
+      "id": 4096,
+      "line": 0,
+      "column": 0,
+      "name": "Reset_Handler@0x08014f50",
+      "instructionPointerReference": "0x08014f50"
+    },
+    "frame": {
+      "id": 4096,
+      "source": {
+        "name": "C:/Users/ngwei/OneDrive/Documents/GitHub/scv2/Middlewares/Third_Party/FreeRTOS/Source/tasks.c",
+        "path": "c:\\Users\\ngwei\\OneDrive\\Documents\\GitHub\\scv2\\Middlewares\\Third_Party\\FreeRTOS\\Source\\tasks.c",
+        "sourceReference": 0
+      },
+      "line": 3650,
+      "column": 0,
+      "name": "prvCheckTasksWaitingTermination@0x0800465a",
+      "instructionPointerReference": "0x0800465a"
+    },
+    "resumed": true,
+    "ok": true,
+    "finished": "2026-12-30T09:41:42.167Z"
+  },
+  "post_recovery_IDE_restart_and_step": {
+    "started": "2026-12-30T14:49:23.867Z",
+    "stage": "complete",
+    "errors": [],
+    "configuration": {
+      "name": "SCV2: wireless attach (dashboard RTT stays connected)",
+      "breakAfterReset": true,
+      "overrideRestartCommands": [
+        "source tools/wireless-reset.gdb"
+      ]
+    },
+    "initialFrames": [
+      {
+        "id": 4096,
+        "source": null,
+        "line": 0,
+        "column": 0,
+        "name": "cortex-debug-dummy"
+      }
+    ],
+    "before": {
+      "id": 4096,
+      "source": {
+        "name": "C:/Users/ngwei/OneDrive/Documents/GitHub/scv2/Core/Src/scap_lt8708.c",
+        "path": "c:\\Users\\ngwei\\OneDrive\\Documents\\GitHub\\scv2\\Core\\Src\\scap_lt8708.c",
+        "sourceReference": 0
+      },
+      "line": 111,
+      "column": 0,
+      "name": "ScapLt8708_DacFromIsr@0x0800e490",
+      "instructionPointerReference": "0x0800e490"
+    },
+    "afterRestart": {
+      "id": 4096,
+      "line": 0,
+      "column": 0,
+      "name": "Reset_Handler@0x08014f50",
+      "instructionPointerReference": "0x08014f50"
+    },
+    "DEMCR": 16778240,
+    "DHCSR": 196611,
+    "resetVector": 134303569,
+    "afterStep": {
+      "id": 4096,
+      "line": 0,
+      "column": 0,
+      "name": "Reset_Handler@0x08014f52",
+      "instructionPointerReference": "0x08014f52"
+    },
+    "runningFrame": {
+      "id": 4096,
+      "source": {
+        "name": "C:/Users/ngwei/OneDrive/Documents/GitHub/scv2/Middlewares/Third_Party/FreeRTOS/Source/tasks.c",
+        "path": "c:\\Users\\ngwei\\OneDrive\\Documents\\GitHub\\scv2\\Middlewares\\Third_Party\\FreeRTOS\\Source\\tasks.c",
+        "sourceReference": 0
+      },
+      "line": 3650,
+      "column": 0,
+      "name": "prvCheckTasksWaitingTermination@0x08004656",
+      "instructionPointerReference": "0x08004656"
+    },
+    "tick": {
+      "result": "1216",
+      "type": "volatile TickType_t",
+      "presentationHint": {},
+      "variablesReference": 0
+    },
+    "tasks": {
+      "result": "6",
+      "type": "volatile UBaseType_t",
+      "presentationHint": {},
+      "variablesReference": 0
+    },
+    "resumed": true,
+    "ok": true,
+    "finished": "2026-12-30T14:49:28.594Z"
+  },
+  "validation_harness_notes": [
+    "A running Cortex-Debug session can return a dummy stack frame; the validator explicitly pauses and rejects dummy frames.",
+    "This Cortex-Debug version does not reply to a successful restart DAP request. Validation observes subsequent stopped frames instead of awaiting that response.",
+    "Raw-MI debug-register reads were initially rejected by GDB memory-map policy; final IDE readMemory checks with inaccessible-by-default off succeeded."
+  ],
+  "handover": {
+    "GDB_connected": {
+      "dashboard_command_enabled": false,
+      "dashboard_recovery_enabled": false,
+      "help_button_action_enabled": false,
+      "sample_age_s": 0.019
+    },
+    "GDB_disconnected": {
+      "dashboard_command_enabled": true,
+      "dashboard_recovery_enabled": true,
+      "help_button_action_enabled": true,
+      "reply_verified_in_actual_dashboard_UI": true,
+      "reply_chars": 507,
+      "reply": "> help\nCommands:\n  help\n  status\n  diag adaptive  (math only; requires UVLO and SWEN off)\n  diag runtime|crashes  (read-only runtime diagnostics / flash crash journal)\n  learn status|pi [on|off]|save|reset|mode <legacy|pi|adaptive>\n  telemetry on|off|toggle  (USB mirror; USART1 is always on)\n  ctrl <external|manual|measure|direct>\n  pset <-240..240>\n  swen <0|1>\n  gpio write <PA10|PB1|...> <0|1>\n  gpio toggle <PA10|PB1|...>\n  dac set <1|3> <1|2> <0..4095>\n  cal set <NAME> <VALUE>\n  cal load\n  cal save\n"
+    },
+    "observation_note": "The long-running helper did not populate its replies array for this action; actual dashboard command-output text was read via UI Automation."
+  },
+  "steady_snapshot_after_return": {
+    "probe_uptime_ms": 21676704,
+    "telemetry_sent_bytes": 541843064,
+    "rtt_errors": 0,
+    "telemetry_connections": 2,
+    "stalled_disconnects": 1,
+    "dashboard_sample_age_s": 0.076,
+    "note": "Endpoint counters/snapshot, not a dedicated lossless-bandwidth or sequence-completeness test. The one stalled disconnect predates the direct-laptop-port recovery."
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "target": "STM32G431xB",
+  "uid": "003A000435354B1332303432",
+  "firmware_sha256": "0d261aa1c8fa6b48eb7f0b54338f1d29f352792c58e295dee5a416165ab8f63b",
+  "probe_firmware": "dfa618d-wd-0.1.0",
+  "segger_commit": "4d8feab3150f86f37a9d323ddc88d6cdf5673072",
+  "option_before": "0xFFEFF8AA",
+  "option_after": "0xFBEFF8AA",
+  "other_option_words_unchanged": true,
+  "all_loadable_elf_sections_verified": true,
+  "reserved_flash_pages_58_through_63_unchanged_before_boot": true,
+  "memory": {
+    "application_bytes": 109596,
+    "flash_limit_bytes": 118784,
+    "ram_with_linker_reservations_bytes": 32104,
+    "ram_limit_bytes": 32768,
+    "added_flash_bytes": 424,
+    "added_ram_bytes": 1160
+  },
+  "halting_100khz_trial": {
+    "local_address": "192.168.4.2",
+    "peer": "192.168.4.1:19021",
+    "elapsed_s": 20.023,
+    "bytes": 135897,
+    "bytes_per_s": 6787.0,
+    "records": {
+      "T4": 516,
+      "D2": 6,
+      "L1": 12
+    },
+    "parser_errors": [],
+    "first_seq": 0,
+    "last_seq": 2690,
+    "sequence_gaps": 2175
+  },
+  "nonhalting_100khz_trial": {
+    "local_address": "192.168.4.2",
+    "peer": "192.168.4.1:19021",
+    "warmup_s": 2,
+    "steady_elapsed_s": 60.0513,
+    "steady_bytes": 372472,
+    "bytes_per_s": 6202.56,
+    "records": {
+      "T4": 1332,
+      "L1": 120,
+      "D2": 19
+    },
+    "parser_errors": [],
+    "first_seq": 8841,
+    "last_seq": 14721,
+    "controller_elapsed_ms": 60631,
+    "receipt_elapsed_s": 60.0318,
+    "identity": {
+      "controller_ms": 151583,
+      "build_tag": "24094C8F",
+      "uid": "003A000435354B1332303432",
+      "reset_flags": "14000000",
+      "diagnostic_revision": 2
+    },
+    "sequence_gap_events": 604,
+    "missing_measurements": 4549
+  },
+  "nonhalting_requested_4mhz_trial": {
+    "local_address": "192.168.4.2",
+    "peer": "192.168.4.1:19021",
+    "warmup_s": 2,
+    "steady_elapsed_s": 60.0067,
+    "steady_bytes": 1557443,
+    "bytes_per_s": 25954.5,
+    "records": {
+      "T4": 5881,
+      "L1": 120,
+      "D2": 60
+    },
+    "parser_errors": [],
+    "sequence_gaps": [],
+    "sequence_gap_events": 0,
+    "missing_measurements": 0,
+    "first_seq": 20797,
+    "last_seq": 26677,
+    "controller_elapsed_ms": 60631,
+    "receipt_elapsed_s": 59.9802,
+    "identity": {
+      "controller_ms": 274867,
+      "build_tag": "24094C8F",
+      "uid": "003A000435354B1332303432",
+      "reset_flags": "14000000",
+      "diagnostic_revision": 2
+    }
+  },
+  "dashboard_live": {
+    "last_seq": 32849,
+    "packets": 1104,
+    "tcp_link_up": true,
+    "connection": "Receiving \u2014 gaps: 4753  |  Telemetry sequence: 32849",
+    "rate": "Data: 98 Hz",
+    "timing_tooltip": "Raw RTT uses host receive timing. ESP capture timestamps and delivery age are unavailable.",
+    "raw_records": 500,
+    "cli_enabled": false,
+    "session": "C:\\Users\\ngwei\\OneDrive\\Documents\\GitHub\\scv2-dashboard\\sessions\\scv2-20261228-205447-814278"
+  },
+  "final_runtime": {
+    "tasks": 6,
+    "watchdog_failed": 0,
+    "swen": 0,
+    "nohalt_memory_io": true,
+    "rtt_channel": 1,
+    "poll_ms": 1,
+    "rtt_staging_bytes": 65536,
+    "probe_free_heap_bytes": 119460,
+    "probe_minimum_heap_bytes": 85296
+  },
+  "validation": {
+    "dashboard_tests_passed": 104,
+    "dashboard_source_selftest": true,
+    "dashboard_offscreen_smoke": true,
+    "dashboard_packaged_selftest": true,
+    "dashboard_exe_sha256": "244b9160a2e43b1a3f59058e08b0a4f3ff9b8ce56b3b5e9a7167f697561e6491",
+    "backup_tests_passed": 3,
+    "native_real_segger_tests": "paired bytes, whole-batch overflow, ring wraparound, recovery"
+  },
+  "watchdog_recovery": {
+    "after": "switching/restarting the halting poller",
+    "saved_ram_bytes": 60,
+    "fault_reason": 3,
+    "recovery": "normal system reset; no journal erase or fault-memory patch"
+  },
+  "backup_inventory_before": {
+    "full_flash_files": 7,
+    "unique_full_flash_files": 7,
+    "candidate_files": 7,
+    "unique_candidate_files": 6,
+    "redundant_candidate_bytes": 103432
+  },
+  "backup_inventory_after": {
+    "runs": 8,
+    "unique_objects": 15,
+    "unique_full_flash_objects": 8,
+    "unique_candidate_objects": 7,
+    "index": "build/MinSizeRel/flash-backups/index.sqlite3"
+  },
+  "timing_note": "4 MHz is the requested software SWD rate, not a scope measurement; ~25.95 kB/s is the produced telemetry stream, not the transport ceiling."
+}

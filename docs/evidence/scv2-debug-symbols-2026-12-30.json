@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-30",
+  "method": "Host-only -g rebuild; restore original build ID and date/time metadata after section, code, data and symbol-layout validation",
+  "all_mapped_sections_same_layout": true,
+  "old_symbols_checked": 848,
+  "old_symbol_addresses_and_sizes_identical": true,
+  "restored_sections": [
+    ".note.gnu.build-id",
+    ".rodata"
+  ],
+  "flash_bytes": 110468,
+  "flash_sha256": "354f9ae89245d9b8e2eee8bdb66dd3a96bcbd56381a7669095b7656c15ef394b",
+  "debug_elf_bytes": 1125104,
+  "debug_elf_sha256": "1a56dcd48201869a89af96c17bba8aeff88c1b50d8958ef4a4ff2363e046db44",
+  "raw_rebuilt_elf_sha256": "ee893c2523d34cba15e86413656340342ac798e1e0f8cdd08bb63eaba6bb59bb",
+  "debug_info_bytes": 446954,
+  "target_flash_written": false
+}

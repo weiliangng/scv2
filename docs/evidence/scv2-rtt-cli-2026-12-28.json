@@ -1,0 +1,249 @@
+{
+  "target": "STM32G431xB",
+  "uid": "003A000435354B1332303432",
+  "probe_build": "dfa618d-wd-rtt-cli1",
+  "firmware_sha256": "354f9ae89245d9b8e2eee8bdb66dd3a96bcbd56381a7669095b7656c15ef394b",
+  "probe_firmware_sha256": "e47e136d59e02d09e53c292c9c5dcf08997bbaad605be03306376dc850d81e01",
+  "dashboard_exe_sha256": "95744d45f5c873ac47ec2fe90bc366a9d2933ceb95d946465b4d4bdb23b6e62a",
+  "transport": {
+    "gdb_port": 2345,
+    "telemetry_port": 19021,
+    "cli_port": 19022,
+    "channels": {
+      "telemetry_up": 1,
+      "cli_up": 0,
+      "cli_down": 0,
+      "gdb_descriptor_indices": [
+        0,
+        1,
+        2
+      ]
+    },
+    "requested_swd_hz": 4000000,
+    "measured_wire_clock_hz": null,
+    "memory_io": "non-halting",
+    "poll_ms": 1,
+    "usb_wifi_address": "192.168.4.2",
+    "internal_wifi_address": "192.168.1.3",
+    "cli_tx_staging_bytes": 8192,
+    "cli_request_bytes": 129,
+    "telemetry_staging_bytes": 65536
+  },
+  "target_memory": {
+    "flash_bytes": 110468,
+    "application_limit_bytes": 118784,
+    "flash_free_bytes": 8316,
+    "ram_with_linker_reservations_bytes": 32280,
+    "ram_limit_bytes": 32768,
+    "ram_free_bytes": 488,
+    "cli_added_flash_bytes": 872,
+    "cli_added_static_ram_bytes": 176,
+    "cli_up_ring_bytes": 128,
+    "cli_down_ring_bytes": 64,
+    "telemetry_up_ring_bytes": 1024,
+    "new_target_tasks": 0
+  },
+  "live_dashboard": {
+    "ui_connected": true,
+    "ui_rate": "Data: 98 Hz",
+    "telemetry_samples_advanced_while_command_busy": 163,
+    "issued": 45,
+    "session": "C:\\Users\\ngwei\\OneDrive\\Documents\\GitHub\\scv2-dashboard\\sessions\\scv2-20261228-213457-763671",
+    "ui_errors": [],
+    "steady_telemetry_samples": 5899,
+    "telemetry_decode_errors": 0,
+    "sequence_gap_events": 0,
+    "missing_measurements": 0,
+    "reply_bytes": 21805,
+    "latency_s": {
+      "median": 0.0627,
+      "p95": 1.1217,
+      "max": 1.144
+    },
+    "response_validation_failures": []
+  },
+  "steady_bytes": 1560949,
+  "steady_record_counts": {
+    "T4": 5899,
+    "L1": 120,
+    "D2": 60
+  },
+  "fault_checks": {
+    "bad_crc_rejected": true,
+    "oversize_rejected": true,
+    "truncated_request_recovery": true,
+    "fragmented_maximum_request": true,
+    "disconnect_mid_command_recovery": true,
+    "second_client_rejected": true,
+    "adapter_local_address": "192.168.4.2"
+  },
+  "runtime": {
+    "commands_since_final_target_reset": 99,
+    "probe_requests_since_probe_boot": 100,
+    "invalid_probe_requests": 2,
+    "down_swd_errors": 0,
+    "target_bad_frames": 0,
+    "target_output_timeouts": 0,
+    "watchdog_failed": 0,
+    "swen": 0,
+    "probe_free_heap_bytes": 106152,
+    "probe_minimum_heap_bytes": 70992
+  },
+  "stack_fill_margins": {
+    "defaultTaskBuffer": {
+      "bytes": 512,
+      "untouched_fill_bytes": 328
+    },
+    "myTask04Buffer": {
+      "bytes": 1536,
+      "untouched_fill_bytes": 1156
+    },
+    "myTask05Buffer": {
+      "bytes": 6144,
+      "untouched_fill_bytes": 3912
+    },
+    "myTask06Buffer": {
+      "bytes": 1024,
+      "untouched_fill_bytes": 924
+    },
+    "telemetryTaskBuffer": {
+      "bytes": 2688,
+      "untouched_fill_bytes": 1324
+    },
+    "xIdleStack": {
+      "bytes": 512,
+      "untouched_fill_bytes": 428
+    }
+  },
+  "verification": {
+    "all_loadable_elf_sections_matched": true,
+    "same_halted_session_backup_and_flash": true,
+    "reserved_flash_58_through_63_identical_before_boot": true,
+    "option_optr": "0xFBEFF8AA",
+    "other_option_words_unchanged": true,
+    "dashboard_tests_passed": 111,
+    "probe_tests_passed": 18,
+    "native_protocol_and_rtt_tests_passed": true,
+    "source_selftest_passed": true,
+    "headless_ui_smoke_passed": true,
+    "windows_package_and_packaged_selftest_passed": true
+  },
+  "failed_or_corrected_trials": {
+    "460800_upload": "Serial connection stopped after baud switch, before erase/write. Retried at 115200; all image hashes verified; 969440-byte app written in 57.3 s.",
+    "earlier_reserved_comparison": {
+      "calibration_pages_60_through_63_identical": true,
+      "new_watchdog_journal_entry_bytes": 64,
+      "journal_entry_crc_valid": true,
+      "entry_commit_valid": true,
+      "entry_sequence": 3,
+      "result": "Application appended the watchdog record between the earlier snapshot and programming. Final backup and flash stayed in the same halted session and preserved all reserved bytes."
+    },
+    "initial_gui_trial": {
+      "ui_connected": true,
+      "ui_rate": "Data: 104 Hz",
+      "telemetry_samples_advanced_while_command_busy": 173,
+      "issued": 45,
+      "session": "C:\\Users\\ngwei\\OneDrive\\Documents\\GitHub\\scv2-dashboard\\sessions\\scv2-20261228-213100-059175",
+      "ui_errors": [],
+      "steady_telemetry_samples": 5901,
+      "telemetry_decode_errors": 1,
+      "sequence_gap_events": 0,
+      "missing_measurements": 0,
+      "reply_bytes": 21806,
+      "latency_s": {
+        "median": 0.0714,
+        "p95": 1.1512,
+        "max": 1.1624
+      },
+      "response_validation_failures": []
+    },
+    "recording_fix": "At 0.309 s a target reset joined an old partial T4 line to new T4 sequence 0. Live/replay now resynchronize at unambiguous T/L prefixes and count discarded partial bytes; raw capture retained. CLI cal-status events no longer reset the independent telemetry parser."
+  },
+  "command_summary": [
+    {
+      "command": "help",
+      "reply_bytes": 522,
+      "elapsed_s": 0.0583,
+      "error": null
+    },
+    {
+      "command": "status",
+      "reply_bytes": 1870,
+      "elapsed_s": 1.1099,
+      "error": null
+    },
+    {
+      "command": "diag runtime",
+      "reply_bytes": 1037,
+      "elapsed_s": 0.0879,
+      "error": null
+    },
+    {
+      "command": "diag crashes",
+      "reply_bytes": 432,
+      "elapsed_s": 0.0509,
+      "error": null
+    },
+    {
+      "command": "learn status",
+      "reply_bytes": 191,
+      "elapsed_s": 0.0517,
+      "error": null
+    },
+    {
+      "command": "cal status",
+      "reply_bytes": 108,
+      "elapsed_s": 0.0525,
+      "error": null
+    },
+    {
+      "command": "obs",
+      "reply_bytes": 28,
+      "elapsed_s": 0.0342,
+      "error": null
+    },
+    {
+      "command": "rtt-cli-invalid",
+      "reply_bytes": 40,
+      "elapsed_s": 0.1258,
+      "error": null
+    },
+    {
+      "command": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "reply_bytes": 133,
+      "elapsed_s": 0.087,
+      "error": null
+    }
+  ],
+  "source_sha256": {
+    "scv2/Core/Src/usb_cli.c": "7c581accfa8f2b1c04c5b8a781803ddbfabc1787629297c10382038f66d8c038",
+    "scv2/Core/Inc/SEGGER_RTT_Conf.h": "a68afa027eb82d802f13dc9e185d6c4268ae11d1385931ec73cd085d4c362719",
+    "scv2/Core/Inc/rtt_cli_protocol.h": "ae5774ebec0007c9c4c8ca2019b41a08d714cf76a4a96389bec1f51767c13711",
+    "wireless-debug/firmware/blackmagic/backend/wd_cli_transport.c": "681b45e2939c5c64fdae0a26cf627e7f183df33cf395b4fc7f21a488ecab5bc8",
+    "wireless-debug/firmware/blackmagic/perf/wd_rtt_down.inc": "59c8bd74ae5c915497e0affb4e28ed79bd29ef72de4105010cb07b1c4dca3bf1",
+    "wireless-debug/firmware/blackmagic/perf/wd_rtt_read.inc": "846ebb513a6c47e6f7593fb509e5bf0d668a99aed668e4dabcf5f62f733ce8c3",
+    "wireless-debug/scripts/prepare-blackmagic.py": "f6609f7020dcffeb6df1a01f0a69d8ecf0ccfe0638ef0308b1b206456d796bff",
+    "scv2-dashboard/src/rtt_cli.py": "f3946a3aa4a52eb8c3d770b9b29bedb2f7d8b9daccd460e7c4b4a9c15e73fc27",
+    "scv2-dashboard/src/rtt_stream.py": "36336d2edaeaed2c32049b85722109f5562ba3e106fb8e9e6b0c7647554f885b",
+    "scv2-dashboard/src/scv2_dashboard.py": "03a6b15e2dff90cdf59841a1ab9669652698460722bea2f9632f6a853e9914d2",
+    "scv2-dashboard/src/session_capture.py": "f38669b1324732c6f5edd19c4f8613248fc679f8f966bda9e956b08d26271b1f"
+  },
+  "state_write_readback_test": {
+    "on_reply": "usb_telemetry=on; usart1_telemetry=on\r\nscv2> ",
+    "readback_on": true,
+    "off_reply": "usb_telemetry=off; usart1_telemetry=on\r\nscv2> ",
+    "readback_off": true,
+    "swen_remained_off": true
+  },
+  "application_result_counts": {
+    "successful_read": 25,
+    "guard_refusal": 5,
+    "unknown_command": 15
+  },
+  "firmware_command_availability": {
+    "obs": "unknown command in current firmware",
+    "cal status": "refused by existing calibration mode/SWEN guard"
+  },
+  "sample_runtime_diagnostic": "Diagnostic build: Dec 28 2026 21:14:25\r\nStack guard method=2; control stack=1536 bytes\r\nImage tag=0x5526D2E6; crash journal valid/invalid/empty=3/0/61 latest=3 boot-save=4 attempts=0\r\nRuntime diagnostics (read only): clock=95999976 reset_flags=0x14000000 watchdog_boot=0 failed=0\r\n  Stack unused minimum default: 328 bytes\r\n  Stack unused minimum telemetry_usb: 1324 bytes\r\n  Stack unused minimum control: 1156 bytes\r\n  Stack unused minimum cli: 3912 bytes\r\n  Stack unused minimum uart_rx: 924 bytes\r\n  NVM transactions/yields/failures=0/0/0; max transaction/program/erase cycles=0/0/0\r\n  Telemetry period=10 ms priority/control=3/4; work last/max cycles=26213/44486; skipped=0 iterations=35186\r\n  ADC ISR last/max cycles: 1013/1033\r\n  Control work max/tick-gap max cycles; gaps over2ms: 3121/97472/0\r\n  Control iterations/mean elapsed cycles: 351852/1927\r\n  Referee learner: removed; local model status is in L1\r\n  Previous fault reason=3 stalled-mask=0x0 tick=0 adc=0 pc=0x00000000 lr=0x00000000 cfsr=0x00000000 hfsr=0x00000000\r\nscv2> ",
+  "working_tree_upload_baud": 115200
+}

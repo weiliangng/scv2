@@ -1,0 +1,71 @@
+{
+  "uid": "003A000E35354B1332303432",
+  "interface": "ESP32 Black Magic SWD over USB Wi-Fi 5",
+  "host": "192.168.4.1:2345",
+  "chip_id": "0x468",
+  "flash_bytes": 131072,
+  "preset": "MinSizeRel",
+  "bytes": 110468,
+  "sha256": "354f9ae89245d9b8e2eee8bdb66dd3a96bcbd56381a7669095b7656c15ef394b",
+  "options_before": [
+    "FBEFF8AA",
+    "FFFFFFFF",
+    "7FFFC000",
+    "FFC0FFFF",
+    "FFC0FFFF",
+    "FFFEFF80"
+  ],
+  "old_flash_has_SEGGER_RTT_string": false,
+  "old_SRAM_has_SEGGER_RTT_signature": false,
+  "new_image_has_SEGGER_RTT_string": false,
+  "old_application_matches_new": false,
+  "backup_format": 2,
+  "indexed_at": "2026-12-30T08:08:29.245294+00:00",
+  "run_id": "20261230-160229-690",
+  "full_flash": {
+    "sha256": "151e2deaacdee0bbdb553ecbf43a51850c5706e5003dafc632b65fb7856b3d3b",
+    "bytes": 131072,
+    "path": "objects/151e2deaacdee0bbdb553ecbf43a51850c5706e5003dafc632b65fb7856b3d3b.bin"
+  },
+  "candidate": {
+    "sha256": "354f9ae89245d9b8e2eee8bdb66dd3a96bcbd56381a7669095b7656c15ef394b",
+    "bytes": 110468,
+    "path": "objects/354f9ae89245d9b8e2eee8bdb66dd3a96bcbd56381a7669095b7656c15ef394b.bin"
+  },
+  "application_sections_verified": 8,
+  "reserved_pages_58_to_63_identical": true,
+  "reserved_sha256": "61a4fd46d9dfeef71f4cefad36132295106bae57ff44c5d7aca8ced8e2ea0a37",
+  "options_unchanged": true,
+  "new_elf_contains_RTT_symbols": true,
+  "programming_transfer_rate": "10 KB/sec",
+  "firmware_started": true,
+  "RTT_found": true,
+  "GDB_disconnected": true,
+  "dashboard_streaming": true,
+  "CLI_diag_runtime_CRC_verified": true,
+  "watchdog_boot": 0,
+  "diagnostics_failed": 0,
+  "pre_flash_crash_journal": {
+    "valid": 13,
+    "invalid": 0,
+    "empty": 51
+  },
+  "pre_flash_latest_crash_sequence": 13,
+  "post_flash_crash_journal": {
+    "valid": 13,
+    "invalid": 0,
+    "empty": 51
+  },
+  "CFSR": 0,
+  "HFSR": 0,
+  "SWEN_reported_after_startup": 0,
+  "power_control_commands_sent": false,
+  "runtime_diagnostics": "Diagnostic build: Dec 28 2026 21:14:25\n\nStack guard method=2; control stack=1536 bytes\n\nImage tag=0x5526D2E6; crash journal valid/invalid/empty=13/0/51 latest=13 boot-save=4 attempts=0\n\nRuntime diagnostics (read only): clock=95999976 reset_flags=0x14000000 watchdog_boot=0 failed=0\n\n  Stack unused minimum default: 328 bytes\n\n  Stack unused minimum telemetry_usb: 1324 bytes\n\n  Stack unused minimum control: 1156 bytes\n\n  Stack unused minimum cli: 3740 bytes\n\n  Stack unused minimum uart_rx: 924 bytes\n\n  NVM transactions/yields/failures=0/0/0; max transaction/program/erase cycles=0/0/0\n\n  Telemetry period=10 ms priority/control=3/4; work last/max cycles=37429/65161; skipped=0 iterations=5659\n\n  ADC ISR last/max cycles: 1649/1679\n\n  Control work max/tick-gap max cycles; gaps over2ms: 6673/98376/0\n\n  Control iterations/mean elapsed cycles: 56590/4121\n\n  Referee learner: removed; local model status is in L1\n\n  Previous fault reason=2 stalled-mask=0x0 tick=81030 adc=2004427 pc=0x08009E0E lr=0x080188DB cfsr=0x00080000 hfsr=0x40000000\n\nscv2> ",
+  "date": "2026-12-30",
+  "build_check": "flash-scv2.ps1 -BuildOnly; MinSizeRel configured, Ninja no work to do",
+  "backup_manifest": "build\\MinSizeRel\\flash-backups\\20261230-160229-690\\programming.json",
+  "old_probe_boot_log": "wireless-debug/evidence/current-esp-boot.log",
+  "ESP32_boot_observation": "WirelessDebug-95D759 softAP and GDB started, client joined; no panic or brownout in captured 5 s log",
+  "other_AP": "SCV2-Bridge-95CCCD has different MAC and is a separate visible device; not the USB-connected probe",
+  "scope": "Application flash only; all loadable sections verified and reserved pages compared before normal startup; historical fault journal retained"
+}

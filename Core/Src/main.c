@@ -34,6 +34,7 @@
 #include "command_inputs.h"
 #include "shared_state.h"
 #include "telemetry_uart.h"
+#include "telemetry_rtt.h"
 #include "telemetry_slow_adc_task.h"
 #include "telemetry_task.h"
 #include "referee_uart.h"
@@ -213,6 +214,7 @@ int main(void)
   CycleCountWatchdog_Init();
   DbgUsb_Init();
   TelemetryUart_Init(&huart1);
+  TelemetryRtt_Init();
   UsbCli_Init();
 #if USE_HAL_FDCAN_REGISTER_CALLBACKS == 1
   if (HAL_FDCAN_RegisterRxFifo0Callback(&hfdcan1, HAL_FDCAN_RxFifo0Callback) != HAL_OK)
@@ -1453,6 +1455,8 @@ void StartTelemetryTask(void const * argument)
         last_readonly_ms = now_ms;
         readonly_sent = true;
       }
+      (void)TelemetryRtt_TryWritePair((const uint8_t *)msg, (uint16_t)msg_len,
+                                     (const uint8_t *)s_readonly_record, extra_len);
       (void)TelemetryUart_TryWritePair((const uint8_t *)msg, (uint16_t)msg_len,
                                       (const uint8_t *)s_readonly_record, extra_len);
       if (g_usb_telemetry_enabled)

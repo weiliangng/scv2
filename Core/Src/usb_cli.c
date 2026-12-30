@@ -12,6 +12,8 @@
 #include "task_dbg_over_usb.h"
 #include "usbd_cdc_if.h"
 #include "telemetry_uart.h"
+#include "SEGGER_RTT.h"
+#include "rtt_cli_protocol.h"
 
 #include "main.h"
 #include "app_constants.h"
@@ -45,6 +47,38 @@ static StaticStreamBuffer_t usbcli_rx_stream_struct;
 static uint8_t usbcli_rx_stream_storage[USBCLI_RX_BUF_SIZE];
 
 static struct embedded_cli usbcli;
+static bool s_cli_rtt, s_cli_output_failed;
+static uint32_t s_cli_crc;
+volatile uint32_t g_rtt_cli_commands, g_rtt_cli_bad_frames, g_rtt_cli_output_timeouts;
+
+/* Only this existing CLI task writes channel 0. Waiting here yields and keeps
+ * the local-model service running; telemetry and control never wait for CLI. */
+static bool rtt_cli_write_raw(const uint8_t *data, unsigned length)
+{
+  uint32_t progress_at = HAL_GetTick();
+  while (length && !s_cli_output_failed) {
+    unsigned space = SEGGER_RTT_GetAvailWriteSpace(0);
+    unsigned n = length < space ? length : space;
+    if (n) {
+      (void)SEGGER_RTT_WriteSkipNoLock(0, data, n);
+      data += n; length -= n; progress_at = HAL_GetTick();
+    } else {
+      if ((uint32_t)(HAL_GetTick()-progress_at) >= 1000u) {
+        s_cli_output_failed=true; ++g_rtt_cli_output_timeouts; break;
+      }
+      ScapLt8708_Service1kHz();
+      vTaskDelay(pdMS_TO_TICKS(1));
+    }
+  }
+  return length==0;
+}
+
+static void usbcli_write(const uint8_t *data, uint16_t length)
+{
+  if (!s_cli_rtt) { dbg_write(data,length); return; }
+  s_cli_crc = rtt_cli_crc_update(s_cli_crc,data,length);
+  (void)rtt_cli_write_raw(data,length);
+}
 
 static uint8_t usbcli_in_isr(void)
 {
@@ -57,7 +91,7 @@ static void usbcli_puts(const char *s)
   {
     return;
   }
-  dbg_write((const uint8_t *)s, (uint16_t)strlen(s));
+  usbcli_write((const uint8_t *)s, (uint16_t)strlen(s));
 }
 
 static void usbcli_put_char(void *data, char ch, bool is_last)
@@ -70,7 +104,7 @@ static void usbcli_put_char(void *data, char ch, bool is_last)
   out_buf[out_len++] = (uint8_t)ch;
   if ((out_len >= (uint16_t)sizeof(out_buf)) || (is_last != false))
   {
-    dbg_write(out_buf, out_len);
+    usbcli_write(out_buf, out_len);
     out_len = 0U;
   }
 }
@@ -99,7 +133,7 @@ static int usbcli_printf(const char *fmt, ...)
   {
     n = (int)sizeof(tmp) - 1;
   }
-  dbg_write((const uint8_t *)tmp, (uint16_t)n);
+  usbcli_write((const uint8_t *)tmp, (uint16_t)n);
   return n;
 }
 
@@ -1301,6 +1335,11 @@ bool UsbCli_OnRx(const uint8_t *buf, uint32_t len)
 void UsbCli_Task(void const *argument)
 {
   (void)argument;
+  /* The second editor/frame live on the already allocated 6 KiB CLI stack. */
+  struct embedded_cli rttcli;
+  rtt_cli_decoder decoder = {0};
+  uint32_t last_rx = 0u;
+  embedded_cli_init(&rttcli, "scv2> ", usbcli_put_char, NULL);
 
   usbcli_printf("\r\nCLI ready. Type 'help'.\r\n");
   embedded_cli_prompt(&usbcli);
@@ -1310,17 +1349,39 @@ void UsbCli_Task(void const *argument)
     ScapLt8708_Service1kHz();
     uint8_t ch = 0U;
     const size_t n = xStreamBufferReceive(usbcli_rx_stream, &ch, 1U, pdMS_TO_TICKS(1));
-    if (n != 1U)
-    {
-      continue;
+    if (n == 1U) {
+      s_cli_rtt = false;
+      if (xStreamBufferSpacesAvailable(usbcli_rx_stream) >= CDC_DATA_FS_MAX_PACKET_SIZE)
+        CDC_NotifyRxSpace_FS();
+      if (embedded_cli_insert_char(&usbcli, (char)ch)) {
+        usbcli_handle_line(&usbcli);
+        embedded_cli_prompt(&usbcli);
+      }
     }
-
-    if (xStreamBufferSpacesAvailable(usbcli_rx_stream) >= CDC_DATA_FS_MAX_PACKET_SIZE)
-      CDC_NotifyRxSpace_FS();
-    if (embedded_cli_insert_char(&usbcli, (char)ch))
-    {
-      usbcli_handle_line(&usbcli);
-      embedded_cli_prompt(&usbcli);
+    if (decoder.used && (uint32_t)(HAL_GetTick()-last_rx)>500u) {
+      decoder.used=0; ++g_rtt_cli_bad_frames;
+    }
+    uint8_t input[32];
+    unsigned received=SEGGER_RTT_ReadNoLock(0,input,sizeof input);
+    for(unsigned i=0;i<received;i++) {
+      last_rx=HAL_GetTick();
+      int frame=rtt_cli_feed(&decoder,input[i]);
+      if(frame<0) ++g_rtt_cli_bad_frames;
+      if(frame!=1) continue;
+      memcpy(rttcli.buffer,decoder.bytes+6,decoder.bytes[1]);
+      rttcli.buffer[decoder.bytes[1]]=0;
+      rttcli.done=true;
+      s_cli_rtt=true; s_cli_output_failed=false; s_cli_crc=0xffffffffu;
+      uint8_t header[5]={2};
+      memcpy(header+1,decoder.bytes+2,4);
+      (void)rtt_cli_write_raw(header,sizeof header);
+      ++g_rtt_cli_commands;
+      usbcli_handle_line(&rttcli);
+      embedded_cli_prompt(&rttcli);
+      uint8_t trailer[5]={4};
+      rtt_cli_put_u32(trailer+1,~s_cli_crc);
+      (void)rtt_cli_write_raw(trailer,sizeof trailer);
+      s_cli_rtt=false;
     }
   }
 }

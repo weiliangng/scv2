@@ -1,0 +1,31 @@
+{
+  "target": "STM32G431xB",
+  "uid": "003A000435354B1332303432",
+  "symptom": "Physical reset held the application while the GDB RTT session was active",
+  "observed_stop": "SIGTRAP at Reset_Handler 0x08014F50",
+  "initial_demcr": "0x01000401",
+  "reset_flags": "0x04000000 (PINRSTF; not IWDGRSTF)",
+  "live_command": "monitor vector_catch disable reset",
+  "result_demcr": "0x01000400",
+  "remaining_vector_catch": [
+    "hard"
+  ],
+  "saved_in": "tools/stream-rtt.gdb",
+  "physical_retest": {
+    "button_pressed_by_user": true,
+    "gdb_stopped_again": false,
+    "rtt_cli_runtime_diagnostics_replied": true,
+    "diagnostic_roundtrip_s": 0.087,
+    "watchdog_boot": 0,
+    "watchdog_failed": 0,
+    "crash_journal_valid": 3,
+    "crash_journal_invalid": 0,
+    "crash_journal_latest": 3,
+    "control_iterations": 28885,
+    "telemetry_iterations": 2889,
+    "telemetry_skipped_periods": 0,
+    "control_gaps_over_2ms": 0
+  },
+  "firmware_modified": false,
+  "option_bytes_modified": false
+}
